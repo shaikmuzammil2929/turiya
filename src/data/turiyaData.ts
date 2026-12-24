@@ -127,7 +127,7 @@ export const PRODUCTS: Product[] = [
       "/images/ganesha-thumb-1.png",
       "/images/ganesha-thumb-2.png",
       "/images/ganesha-thumb-3.png",
-      "/images/ganesha-thumb-4.png",
+      "/images/prod-ganesha.png",
     ],
     description:
       "Hand-turned from sustainably sourced Ankudu (Wrightia tinctoria) softwood by master artisans of Etikoppaka, Andhra Pradesh. Finished using 100% natural vegetable dyes and lacquered with pure beeswax for a warm, heirloom gloss.",

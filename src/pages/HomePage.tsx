@@ -21,6 +21,7 @@ import {
   WHATSAPP_NUMBER,
 } from "../data/turiyaData";
 import { useStore } from "../context/StoreContext";
+import { RevealOnScroll } from "../components/RevealOnScroll";
 
 export function HomePage() {
   const { addToCart, setSearchQuery, showToast } = useStore();
@@ -172,25 +173,26 @@ export function HomePage() {
       {/* 3. Three Quick Category Cards (matching image.png) */}
       <section className="mx-auto max-w-7xl px-3.5 pt-4 sm:px-6">
         <div className="grid grid-cols-3 gap-2.5 sm:gap-5">
-          {CATEGORIES.map((cat) => (
-            <Link
-              key={cat.id}
-              to={`/shop?cat=${cat.id}`}
-              className="group flex flex-col justify-between overflow-hidden rounded-xl border border-[#e6b34c]/50 bg-gradient-to-b from-[#1d1309] to-[#0f0904] p-1.5 shadow-md transition hover:-translate-y-0.5 hover:border-[#f8d778] sm:rounded-2xl sm:p-3"
-            >
-              <div className="aspect-[16/11] w-full overflow-hidden rounded-lg bg-[#140d06]">
-                <img
-                  src={cat.homeImage}
-                  alt={cat.name}
-                  className="h-full w-full object-cover transition duration-300 group-hover:scale-105"
-                />
-              </div>
-              <div className="flex items-center justify-center gap-1.5 py-2 text-center">
-                <span className="text-[11px] font-bold leading-tight text-[#f9e28c] sm:text-sm">
-                  {cat.shortName}
-                </span>
-              </div>
-            </Link>
+          {CATEGORIES.map((cat, idx) => (
+            <RevealOnScroll key={cat.id} delayMs={idx * 90} variant="scale">
+              <Link
+                to={`/shop?cat=${cat.id}`}
+                className="group flex h-full flex-col justify-between overflow-hidden rounded-xl border border-[#e6b34c]/50 bg-gradient-to-b from-[#1d1309] to-[#0f0904] p-1.5 shadow-md transition hover:-translate-y-0.5 hover:border-[#f8d778] sm:rounded-2xl sm:p-3"
+              >
+                <div className="aspect-[16/11] w-full overflow-hidden rounded-lg bg-white">
+                  <img
+                    src={cat.homeImage}
+                    alt={cat.name}
+                    className="h-full w-full object-contain p-1 transition duration-300 group-hover:scale-105"
+                  />
+                </div>
+                <div className="flex items-center justify-center gap-1.5 py-2 text-center">
+                  <span className="text-[11px] font-bold leading-tight text-[#f9e28c] sm:text-sm">
+                    {cat.shortName}
+                  </span>
+                </div>
+              </Link>
+            </RevealOnScroll>
           ))}
         </div>
       </section>
@@ -198,65 +200,70 @@ export function HomePage() {
       {/* 4. Featured Products Section */}
       <section className="mx-auto max-w-7xl px-3.5 pt-6 pb-8 sm:px-6">
         {/* Featured Products Banner */}
-        <div className="mb-5 flex items-center justify-center gap-3">
-          <div className="h-px flex-1 bg-gradient-to-r from-transparent to-[#e6b34c]/60" />
-          <div className="gold-pill-gradient rounded-full px-6 py-1.5 shadow-md">
-            <h2 className="font-serif-luxury text-base font-bold tracking-wide text-[#1a1005] sm:text-xl">
-              Featured Products
-            </h2>
+        <RevealOnScroll variant="up">
+          <div className="mb-5 flex items-center justify-center gap-3">
+            <div className="h-px flex-1 bg-gradient-to-r from-transparent to-[#e6b34c]/60" />
+            <div className="gold-pill-gradient rounded-full px-6 py-1.5 shadow-md">
+              <h2 className="font-serif-luxury text-base font-bold tracking-wide text-[#1a1005] sm:text-xl">
+                Featured Products
+              </h2>
+            </div>
+            <div className="h-px flex-1 bg-gradient-to-l from-transparent to-[#e6b34c]/60" />
           </div>
-          <div className="h-px flex-1 bg-gradient-to-l from-transparent to-[#e6b34c]/60" />
-        </div>
+        </RevealOnScroll>
 
         {/* Product Grid */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-3">
-          {PRODUCTS.map((product) => (
-            <div
+          {PRODUCTS.map((product, idx) => (
+            <RevealOnScroll
               key={product.id}
-              className="turiya-card-cream flex flex-col justify-between overflow-hidden rounded-2xl border border-[#e6b34c]/40 p-2.5 text-[#1a1005] shadow-lg transition hover:-translate-y-1 hover:shadow-2xl sm:p-4"
+              delayMs={(idx % 3) * 110}
+              variant="scale"
             >
-              <div>
-                <Link
-                  to={`/product/${product.id}`}
-                  className="relative block aspect-[4/3] w-full overflow-hidden rounded-xl bg-white"
-                >
-                  {product.discountBadge && (
-                    <span className="absolute top-2 right-2 z-10 rounded-full bg-[#1a1005] px-2 py-0.5 text-[10px] font-bold text-[#f9e28c]">
-                      {product.discountBadge}
+              <div className="turiya-card-cream flex h-full flex-col justify-between overflow-hidden rounded-2xl border border-[#e6b34c]/40 p-2.5 text-[#1a1005] shadow-lg transition hover:-translate-y-1 hover:shadow-2xl sm:p-4">
+                <div>
+                  <Link
+                    to={`/product/${product.id}`}
+                    className="relative block aspect-[4/3] w-full overflow-hidden rounded-xl bg-white"
+                  >
+                    {product.discountBadge && (
+                      <span className="absolute top-2 right-2 z-10 rounded-full bg-[#1a1005] px-2 py-0.5 text-[10px] font-bold text-[#f9e28c]">
+                        {product.discountBadge}
+                      </span>
+                    )}
+                    <img
+                      src={product.image}
+                      alt={product.name}
+                      className="h-full w-full object-contain p-1.5 transition duration-300 hover:scale-105"
+                    />
+                  </Link>
+
+                  <Link to={`/product/${product.id}`}>
+                    <h3 className="mt-2.5 line-clamp-2 text-xs font-bold leading-snug text-[#1a1005] hover:text-[#9e6d1c] sm:text-base">
+                      {product.shortName}
+                    </h3>
+                  </Link>
+
+                  <div className="mt-1.5 flex items-baseline gap-2">
+                    <span className="text-base font-extrabold text-[#b84a14] sm:text-xl">
+                      ₹{product.price.toLocaleString("en-IN")}
                     </span>
-                  )}
-                  <img
-                    src={product.image}
-                    alt={product.name}
-                    className="h-full w-full object-contain p-1 transition duration-300 hover:scale-105"
-                  />
-                </Link>
-
-                <Link to={`/product/${product.id}`}>
-                  <h3 className="mt-2.5 line-clamp-2 text-xs font-bold leading-snug text-[#1a1005] hover:text-[#9e6d1c] sm:text-base">
-                    {product.shortName}
-                  </h3>
-                </Link>
-
-                <div className="mt-1.5 flex items-baseline gap-2">
-                  <span className="text-base font-extrabold text-[#b84a14] sm:text-xl">
-                    ₹{product.price.toLocaleString("en-IN")}
-                  </span>
-                  <span className="text-xs text-[#7d7061] line-through sm:text-sm">
-                    ₹{product.mrp.toLocaleString("en-IN")}
-                  </span>
+                    <span className="text-xs text-[#7d7061] line-through sm:text-sm">
+                      ₹{product.mrp.toLocaleString("en-IN")}
+                    </span>
+                  </div>
                 </div>
-              </div>
 
-              <button
-                type="button"
-                onClick={() => addToCart(product, 1)}
-                className="gold-pill-gradient mt-3 flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold text-[#1a1005] shadow transition active:scale-95 sm:py-2.5 sm:text-sm"
-              >
-                <ShoppingCart className="h-3.5 w-3.5 stroke-[2.4]" />
-                Add to Cart
-              </button>
-            </div>
+                <button
+                  type="button"
+                  onClick={() => addToCart(product, 1)}
+                  className="gold-pill-gradient mt-3 flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-xs font-bold text-[#1a1005] shadow transition active:scale-95 sm:py-2.5 sm:text-sm"
+                >
+                  <ShoppingCart className="h-3.5 w-3.5 stroke-[2.4]" />
+                  Add to Cart
+                </button>
+              </div>
+            </RevealOnScroll>
           ))}
         </div>
 
@@ -273,27 +280,30 @@ export function HomePage() {
       {/* 5. The Journey of TURIYA (reference: image copy 12.png) */}
       <section className="border-t border-[#e6b34c]/15 bg-[#120b05] py-12">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12">
-          <div className="relative overflow-hidden rounded-2xl border border-[#e6b34c]/30 shadow-2xl">
-            <img
-              src="/images/story-purity.png"
-              alt="The Journey of Turiya"
-              className="h-full w-full object-cover"
-            />
-            <div className="absolute bottom-4 left-4 right-4 max-w-xs rounded-xl border border-[#e6b34c]/40 bg-[#120b05]/90 p-4 backdrop-blur-md">
-              <p className="font-serif-luxury text-base font-bold text-[#f3c861]">
-                Purity &amp; Heritage First
-              </p>
-              <p className="mt-1 text-xs text-[#dfd2bc]">
-                Reviving traditional crafts and pure rural produce for a
-                healthier tomorrow.
-              </p>
+          <RevealOnScroll variant="left">
+            <div className="relative overflow-hidden rounded-2xl border border-[#e6b34c]/30 shadow-2xl">
+              <img
+                src="/images/story-purity.png"
+                alt="The Journey of Turiya"
+                className="h-full w-full object-cover"
+              />
+              <div className="absolute bottom-4 left-4 right-4 max-w-xs rounded-xl border border-[#e6b34c]/40 bg-[#120b05]/90 p-4 shadow-xl">
+                <p className="font-serif-luxury text-base font-bold text-[#f3c861]">
+                  Purity &amp; Heritage First
+                </p>
+                <p className="mt-1 text-xs text-[#dfd2bc]">
+                  Reviving traditional crafts and pure rural produce for a
+                  healthier tomorrow.
+                </p>
+              </div>
             </div>
-          </div>
+          </RevealOnScroll>
 
-          <div>
-            <p className="text-xs font-bold uppercase tracking-widest text-[#e6b34c]">
-              Our Heritage
-            </p>
+          <RevealOnScroll variant="right">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-widest text-[#e6b34c]">
+                Our Heritage
+              </p>
             <h2 className="mt-2 font-serif-luxury text-3xl font-bold leading-tight text-white sm:text-4xl">
               The Journey of{" "}
               <span className="gold-gradient-text">TURIYA</span>
@@ -331,13 +341,15 @@ export function HomePage() {
             >
               Read Full Story <ArrowRight className="h-4 w-4" />
             </Link>
-          </div>
+            </div>
+          </RevealOnScroll>
         </div>
       </section>
 
       {/* 6. Subscription Plans Banner (reference: image copy 13.png) */}
       <section className="mx-auto max-w-7xl px-4 py-10 sm:px-6">
-        <div className="flex flex-col items-center justify-between gap-6 overflow-hidden rounded-3xl border border-[#e6b34c]/40 bg-gradient-to-br from-[#1d1208] via-[#140c05] to-[#0c0703] p-6 shadow-2xl sm:flex-row sm:p-10">
+        <RevealOnScroll variant="scale">
+          <div className="flex flex-col items-center justify-between gap-6 overflow-hidden rounded-3xl border border-[#e6b34c]/40 bg-gradient-to-br from-[#1d1208] via-[#140c05] to-[#0c0703] p-6 shadow-2xl sm:flex-row sm:p-10">
           <div className="max-w-lg">
             <h2 className="font-serif-luxury text-2xl font-bold text-[#f9e28c] sm:text-3xl">
               Join Our Subscription Plans
@@ -366,6 +378,7 @@ export function HomePage() {
             />
           </div>
         </div>
+        </RevealOnScroll>
       </section>
 
       {/* 7. Customer Reviews - Grand Side-Scrolling Carousel (reference: image copy 15.png) */}

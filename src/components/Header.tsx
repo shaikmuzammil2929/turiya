@@ -19,8 +19,8 @@ export function Header({ showBack = false, showTagline = false }: HeaderProps) {
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-[#090502]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-3.5 pt-2.5 pb-1.5 sm:px-6">
+      <header className="fixed inset-x-0 top-0 z-40 bg-[#090502] transform-gpu will-change-transform shadow-lg">
+        <div className="mx-auto flex max-w-7xl items-center justify-between px-3.5 pt-2 pb-1 sm:px-6">
           {/* Left: Menu or Back */}
           <div className="flex items-center gap-2">
             {showBack && !isHome ? (
@@ -143,24 +143,24 @@ export function Header({ showBack = false, showTagline = false }: HeaderProps) {
           </div>
         </div>
 
-        {/* Sweeping Gold Wave Border (matching image copy 10.png) */}
-        <div className="relative h-3 w-full overflow-hidden">
+        {/* Sweeping Gold Wave Border (matching image copy 24.png) */}
+        <div className="relative h-4 w-full overflow-hidden bg-[#090502]">
           <svg
-            viewBox="0 0 1440 24"
+            viewBox="0 0 1440 32"
             preserveAspectRatio="none"
             className="h-full w-full"
           >
             <defs>
               <linearGradient id="turiyaWave" x1="0%" y1="0%" x2="100%" y2="0%">
                 <stop offset="0%" stopColor="#9d6d1b" />
-                <stop offset="28%" stopColor="#f9df86" />
-                <stop offset="55%" stopColor="#e6b34c" />
-                <stop offset="80%" stopColor="#f9df86" />
+                <stop offset="22%" stopColor="#fbe38e" />
+                <stop offset="50%" stopColor="#e6b34c" />
+                <stop offset="78%" stopColor="#fbe38e" />
                 <stop offset="100%" stopColor="#9d6d1b" />
               </linearGradient>
             </defs>
             <path
-              d="M0,18 Q360,2 720,12 T1440,8 L1440,14 Q1080,22 720,16 T0,22 Z"
+              d="M0,26 C240,2 480,6 720,18 C960,30 1200,4 1440,14 L1440,21 C1200,11 960,35 720,23 C480,11 240,7 0,31 Z"
               fill="url(#turiyaWave)"
             />
           </svg>

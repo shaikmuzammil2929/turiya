@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { CATEGORIES, CategoryId, PRODUCTS } from "../data/turiyaData";
 import { useStore } from "../context/StoreContext";
+import { RevealOnScroll } from "../components/RevealOnScroll";
 
 export function ShopPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -197,17 +198,21 @@ export function ShopPage() {
                 : "mt-5 space-y-4"
             }
           >
-            {filteredProducts.map((product) => {
+            {filteredProducts.map((product, idx) => {
               const liked = wishlist.includes(product.id);
               return (
-                <div
+                <RevealOnScroll
                   key={product.id}
-                  className={`turiya-card-cream overflow-hidden rounded-2xl border border-[#e6b34c]/45 p-2.5 text-[#1a1005] shadow-lg transition hover:shadow-2xl sm:p-4 ${
-                    viewMode === "list"
-                      ? "flex items-center gap-4"
-                      : "flex flex-col justify-between"
-                  }`}
+                  delayMs={(idx % 3) * 100}
+                  variant="scale"
                 >
+                  <div
+                    className={`turiya-card-cream overflow-hidden rounded-2xl border border-[#e6b34c]/45 p-2.5 text-[#1a1005] shadow-lg transition hover:shadow-2xl sm:p-4 ${
+                      viewMode === "list"
+                        ? "flex items-center gap-4"
+                        : "flex h-full flex-col justify-between"
+                    }`}
+                  >
                   <Link
                     to={`/product/${product.id}`}
                     className={`relative block overflow-hidden rounded-xl bg-white ${
@@ -279,7 +284,8 @@ export function ShopPage() {
                       </button>
                     </div>
                   </div>
-                </div>
+                  </div>
+                </RevealOnScroll>
               );
             })}
           </div>

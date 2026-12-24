@@ -56,7 +56,7 @@ function AppShell() {
       <Header showBack={showBack} showTagline={isProductDetail} />
       <ToastBanner />
 
-      <main className="flex-1">
+      <main className={`flex-1 ${isProductDetail ? "pt-[86px] sm:pt-[94px]" : "pt-[68px] sm:pt-[76px]"}`}>
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/categories" element={<CategoriesPage />} />

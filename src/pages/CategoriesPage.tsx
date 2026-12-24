@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight, LayoutGrid, Shirt, ShoppingCart } from "lucide-react";
 import { CATEGORIES } from "../data/turiyaData";
+import { RevealOnScroll } from "../components/RevealOnScroll";
 
 function CategoryIcon({ id }: { id: string }) {
   if (id === "groceries") {
@@ -41,12 +42,12 @@ export function CategoriesPage() {
         </div>
 
         <div className="space-y-5">
-          {CATEGORIES.map((cat) => (
-            <Link
-              key={cat.id}
-              to={`/shop?cat=${cat.id}`}
-              className="turiya-category-card group grid grid-cols-12 items-stretch overflow-hidden rounded-2xl border-2 border-[#e6b34c]/70 shadow-xl transition hover:-translate-y-0.5 hover:shadow-2xl"
-            >
+          {CATEGORIES.map((cat, idx) => (
+            <RevealOnScroll key={cat.id} delayMs={idx * 110} variant="up">
+              <Link
+                to={`/shop?cat=${cat.id}`}
+                className="turiya-category-card group grid grid-cols-12 items-stretch overflow-hidden rounded-2xl border-2 border-[#e6b34c]/70 shadow-xl transition hover:-translate-y-0.5 hover:shadow-2xl"
+              >
               {/* Left Text */}
               <div className="col-span-6 flex flex-col justify-between p-4 sm:col-span-5 sm:p-7">
                 <div>
@@ -74,7 +75,8 @@ export function CategoriesPage() {
                   className="h-full min-h-[175px] w-full object-cover transition duration-500 group-hover:scale-105 sm:min-h-[240px]"
                 />
               </div>
-            </Link>
+              </Link>
+            </RevealOnScroll>
           ))}
         </div>
       </div>

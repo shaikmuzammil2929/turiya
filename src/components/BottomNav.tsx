@@ -13,10 +13,30 @@ export function BottomNav() {
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-[#e6b34c]/35 bg-[#090502]/98 backdrop-blur-md lg:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 bg-[#090502] transform-gpu will-change-transform lg:hidden"
     >
-      {/* Subtle gold horizon glow */}
-      <div className="pointer-events-none absolute inset-x-0 -top-px h-px bg-gradient-to-r from-transparent via-[#f8d778] to-transparent opacity-80" />
+      {/* Curved Metallic Gold Horizon Line (matching image copy 23.png) */}
+      <div className="pointer-events-none absolute inset-x-0 -top-2.5 h-3 overflow-hidden">
+        <svg
+          viewBox="0 0 1440 20"
+          preserveAspectRatio="none"
+          className="h-full w-full"
+        >
+          <defs>
+            <linearGradient id="navGoldLine" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#8a5d19" />
+              <stop offset="30%" stopColor="#f9df86" />
+              <stop offset="50%" stopColor="#fff0b3" />
+              <stop offset="70%" stopColor="#f9df86" />
+              <stop offset="100%" stopColor="#8a5d19" />
+            </linearGradient>
+          </defs>
+          <path
+            d="M0,4 Q720,20 1440,4 L1440,8 Q720,24 0,8 Z"
+            fill="url(#navGoldLine)"
+          />
+        </svg>
+      </div>
 
       <div className="mx-auto grid max-w-md grid-cols-5 items-end px-2 pt-1.5 pb-2">
         {/* Home */}
