@@ -21,7 +21,7 @@ export function TuriyaSplashWeb({ onFinish }: { onFinish: () => void }) {
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex items-center justify-center bg-[#120b05] transition-opacity duration-300 ${
+      className={`fixed inset-0 z-[999] flex items-center justify-center bg-[#120b05] transition-opacity duration-300 ${
         leaving ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >

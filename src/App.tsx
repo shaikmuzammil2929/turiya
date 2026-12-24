@@ -84,10 +84,11 @@ export function App() {
   return (
     <StoreProvider>
       <BrowserRouter>
-        {showSplash && (
+        {showSplash ? (
           <TuriyaSplashWeb onFinish={() => setShowSplash(false)} />
+        ) : (
+          <AppShell />
         )}
-        <AppShell />
       </BrowserRouter>
     </StoreProvider>
   );
