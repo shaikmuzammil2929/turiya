@@ -386,45 +386,47 @@ export function HomePage() {
             </Link>
           </div>
 
-          {/* Side-scrolling cards */}
-          <div className="no-scrollbar mt-6 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-4">
-            {CUSTOMER_REVIEWS.map((rev) => (
-              <article
-                key={rev.id}
-                className="turiya-card-cream flex w-[84vw] max-w-[380px] shrink-0 snap-start flex-col justify-between rounded-2xl border border-[#e6b34c]/45 p-5 text-[#1a1005] shadow-xl sm:w-[360px] sm:p-6"
-              >
-                <div>
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-1 text-[#d99416]">
-                      {Array.from({ length: rev.rating }).map((_, i) => (
-                        <Star key={i} className="h-4 w-4 fill-current" />
-                      ))}
-                    </div>
-                    <span className="font-serif-luxury text-3xl font-bold leading-none text-[#e6b34c]/50">
-                      &rdquo;
-                    </span>
-                  </div>
-
-                  <p className="mt-3 text-sm font-medium italic leading-relaxed text-[#2c1e0f]">
-                    &ldquo;{rev.quote}&rdquo;
-                  </p>
-                </div>
-
-                <div className="mt-5 flex items-center gap-3 border-t border-[#e6b34c]/25 pt-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1a1005] text-sm font-bold text-[#f3c861]">
-                    {rev.initial}
-                  </div>
+          {/* Automatic Side-Scrolling Reviews Marquee */}
+          <div className="no-scrollbar mt-6 overflow-x-auto pb-4">
+            <div className="animate-reviews-marquee flex gap-4 sm:gap-5">
+              {[...CUSTOMER_REVIEWS, ...CUSTOMER_REVIEWS].map((rev, idx) => (
+                <article
+                  key={`${rev.id}-${idx}`}
+                  className="turiya-card-cream flex w-[82vw] max-w-[360px] shrink-0 flex-col justify-between rounded-2xl border border-[#e6b34c]/45 p-5 text-[#1a1005] shadow-xl sm:w-[360px] sm:p-6"
+                >
                   <div>
-                    <p className="text-sm font-bold text-[#1a1005]">
-                      — {rev.name}
-                    </p>
-                    <p className="text-[11px] text-[#6e5c42]">
-                      {rev.city} • {rev.product}
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-1 text-[#d99416]">
+                        {Array.from({ length: rev.rating }).map((_, i) => (
+                          <Star key={i} className="h-4 w-4 fill-current" />
+                        ))}
+                      </div>
+                      <span className="font-serif-luxury text-3xl font-bold leading-none text-[#e6b34c]/50">
+                        &rdquo;
+                      </span>
+                    </div>
+
+                    <p className="mt-3 text-sm font-medium italic leading-relaxed text-[#2c1e0f]">
+                      &ldquo;{rev.quote}&rdquo;
                     </p>
                   </div>
-                </div>
-              </article>
-            ))}
+
+                  <div className="mt-5 flex items-center gap-3 border-t border-[#e6b34c]/25 pt-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#1a1005] text-sm font-bold text-[#f3c861]">
+                      {rev.initial}
+                    </div>
+                    <div>
+                      <p className="text-sm font-bold text-[#1a1005]">
+                        — {rev.name}
+                      </p>
+                      <p className="text-[11px] text-[#6e5c42]">
+                        {rev.city} • {rev.product}
+                      </p>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
           </div>
         </div>
       </section>
