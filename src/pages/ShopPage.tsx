@@ -1,0 +1,290 @@
+import { useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  Heart,
+  LayoutGrid,
+  List,
+  Mic,
+  Search,
+  ShoppingCart,
+  SlidersHorizontal,
+  Star,
+} from "lucide-react";
+import { CATEGORIES, CategoryId, PRODUCTS } from "../data/turiyaData";
+import { useStore } from "../context/StoreContext";
+
+export function ShopPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialCat = (searchParams.get("cat") as CategoryId | "all") || "all";
+  const initialQ = searchParams.get("q") || "";
+
+  const [selectedCat, setSelectedCat] = useState<CategoryId | "all">(initialCat);
+  const [query, setQuery] = useState(initialQ);
+  const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "rating">("featured");
+  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+
+  const { addToCart, toggleWishlist, wishlist, showToast } = useStore();
+
+  const handleSelectCat = (cat: CategoryId | "all") => {
+    setSelectedCat(cat);
+    const next = new URLSearchParams(searchParams);
+    if (cat === "all") next.delete("cat");
+    else next.set("cat", cat);
+    setSearchParams(next, { replace: true });
+  };
+
+  const filteredProducts = useMemo(() => {
+    let list = PRODUCTS.filter((p) => {
+      const matchCat = selectedCat === "all" || p.category === selectedCat;
+      const q = query.trim().toLowerCase();
+      const matchQuery =
+        !q ||
+        p.name.toLowerCase().includes(q) ||
+        p.subtitle.toLowerCase().includes(q) ||
+        p.category.toLowerCase().includes(q);
+      return matchCat && matchQuery;
+    });
+
+    if (sortBy === "price-asc") {
+      list = [...list].sort((a, b) => a.price - b.price);
+    } else if (sortBy === "price-desc") {
+      list = [...list].sort((a, b) => b.price - a.price);
+    } else if (sortBy === "rating") {
+      list = [...list].sort((a, b) => b.rating - a.rating);
+    }
+    return list;
+  }, [selectedCat, query, sortBy]);
+
+  return (
+    <div className="min-h-screen bg-[#0c0703] px-3.5 py-4 text-[#faf6ed] sm:px-6 sm:py-6">
+      <div className="mx-auto max-w-7xl">
+        {/* Search Bar */}
+        <div className="flex items-center gap-2 rounded-full border border-[#e6b34c]/50 bg-[#faf6ed] px-4 py-2.5 text-[#1c1308] shadow-md">
+          <Search className="h-5 w-5 shrink-0 text-[#5c4318]" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search for groceries, wooden toys, clothing..."
+            className="w-full bg-transparent text-sm font-medium text-[#1c1308] placeholder-[#6e5c42] focus:outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => showToast("Voice search ready")}
+            aria-label="Voice search"
+            className="shrink-0 text-[#1c1308]"
+          >
+            <Mic className="h-5 w-5" />
+          </button>
+        </div>
+
+        {/* Title */}
+        <div className="mt-4 flex items-center justify-center gap-2.5">
+          <ShoppingCart className="h-6 w-6 text-[#f3c861]" />
+          <h1 className="font-serif-luxury text-2xl font-bold text-[#f9e28c] sm:text-3xl">
+            Shop Now
+          </h1>
+        </div>
+
+        {/* Category Filter Pills (matching image copy 2.png & image copy 17.png) */}
+        <div className="no-scrollbar mt-4 flex items-center gap-2.5 overflow-x-auto pb-1">
+          <button
+            type="button"
+            onClick={() => handleSelectCat("all")}
+            className={`shrink-0 rounded-full px-5 py-2 text-xs font-bold transition sm:text-sm ${
+              selectedCat === "all"
+                ? "gold-pill-gradient text-[#1a1005] shadow"
+                : "border border-[#e6b34c]/50 bg-[#180f07] text-[#f3c861] hover:bg-[#e6b34c]/15"
+            }`}
+          >
+            All
+          </button>
+          {CATEGORIES.map((cat) => (
+            <button
+              key={cat.id}
+              type="button"
+              onClick={() => handleSelectCat(cat.id)}
+              className={`shrink-0 rounded-full px-5 py-2 text-xs font-bold transition sm:text-sm ${
+                selectedCat === cat.id
+                  ? "gold-pill-gradient text-[#1a1005] shadow"
+                  : "border border-[#e6b34c]/50 bg-[#180f07] text-[#f3c861] hover:bg-[#e6b34c]/15"
+              }`}
+            >
+              {cat.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Sort By / Filter / Grid-List Toggle */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <select
+              value={sortBy}
+              onChange={(e) =>
+                setSortBy(e.target.value as typeof sortBy)
+              }
+              aria-label="Sort products"
+              className="rounded-full border border-[#e6b34c]/50 bg-[#faf6ed] px-4 py-1.5 text-xs font-bold text-[#1a1005] focus:outline-none sm:text-sm"
+            >
+              <option value="featured">Sort By: Featured</option>
+              <option value="price-asc">Price: Low to High</option>
+              <option value="price-desc">Price: High to Low</option>
+              <option value="rating">Top Rated</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() =>
+                handleSelectCat(selectedCat === "all" ? "wooden" : "all")
+              }
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#e6b34c]/50 bg-[#faf6ed] px-4 py-1.5 text-xs font-bold text-[#1a1005] sm:text-sm"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              Filter
+            </button>
+          </div>
+
+          <div className="flex items-center overflow-hidden rounded-full border border-[#e6b34c]/50 bg-[#180f07]">
+            <button
+              type="button"
+              onClick={() => setViewMode("grid")}
+              aria-label="Grid view"
+              className={`p-2 transition ${
+                viewMode === "grid"
+                  ? "gold-pill-gradient text-[#1a1005]"
+                  : "text-[#f3c861]"
+              }`}
+            >
+              <LayoutGrid className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setViewMode("list")}
+              aria-label="List view"
+              className={`p-2 transition ${
+                viewMode === "list"
+                  ? "gold-pill-gradient text-[#1a1005]"
+                  : "text-[#f3c861]"
+              }`}
+            >
+              <List className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Product Grid or List */}
+        {filteredProducts.length === 0 ? (
+          <div className="mt-10 rounded-2xl border border-[#e6b34c]/30 bg-[#160e06] p-10 text-center">
+            <p className="font-serif-luxury text-xl text-[#f3c861]">
+              No products matched your search
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setQuery("");
+                handleSelectCat("all");
+              }}
+              className="gold-pill-gradient mt-4 rounded-full px-6 py-2 text-xs font-bold text-[#1a1005]"
+            >
+              Reset Filters
+            </button>
+          </div>
+        ) : (
+          <div
+            className={
+              viewMode === "grid"
+                ? "mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5"
+                : "mt-5 space-y-4"
+            }
+          >
+            {filteredProducts.map((product) => {
+              const liked = wishlist.includes(product.id);
+              return (
+                <div
+                  key={product.id}
+                  className={`turiya-card-cream overflow-hidden rounded-2xl border border-[#e6b34c]/45 p-2.5 text-[#1a1005] shadow-lg transition hover:shadow-2xl sm:p-4 ${
+                    viewMode === "list"
+                      ? "flex items-center gap-4"
+                      : "flex flex-col justify-between"
+                  }`}
+                >
+                  <Link
+                    to={`/product/${product.id}`}
+                    className={`relative block overflow-hidden rounded-xl bg-white ${
+                      viewMode === "list"
+                        ? "h-28 w-28 shrink-0 sm:h-36 sm:w-36"
+                        : "aspect-[4/3] w-full"
+                    }`}
+                  >
+                    {product.discountBadge && (
+                      <span className="absolute top-2 left-2 z-10 rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                        {product.discountBadge}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault();
+                        toggleWishlist(product.id);
+                      }}
+                      aria-label="Toggle wishlist"
+                      className="absolute top-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#1a1005] shadow"
+                    >
+                      <Heart
+                        className={`h-4 w-4 ${
+                          liked ? "fill-red-600 text-red-600" : ""
+                        }`}
+                      />
+                    </button>
+                    <img
+                      src={product.image}
+                      alt={product.name}
+                      className="h-full w-full object-contain p-1.5"
+                    />
+                  </Link>
+
+                  <div className="flex flex-1 flex-col justify-between">
+                    <div>
+                      <Link to={`/product/${product.id}`}>
+                        <h3 className="mt-2 line-clamp-2 text-xs font-bold leading-snug text-[#1a1005] hover:text-[#9e6d1c] sm:text-base">
+                          {product.name}
+                        </h3>
+                      </Link>
+                      <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-[#3f2c12]">
+                        <Star className="h-3.5 w-3.5 fill-[#e6b34c] text-[#e6b34c]" />
+                        <span>{product.rating}</span>
+                        <span className="text-[#7d7061]">
+                          ({product.reviewsCount})
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-baseline gap-1.5">
+                        <span className="text-base font-extrabold text-[#b84a14] sm:text-lg">
+                          ₹{product.price.toLocaleString("en-IN")}
+                        </span>
+                        <span className="text-xs text-[#7d7061] line-through">
+                          ₹{product.mrp.toLocaleString("en-IN")}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => addToCart(product, 1)}
+                        className="gold-pill-gradient inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold text-[#1a1005] shadow transition active:scale-95 sm:px-4 sm:py-2 sm:text-xs"
+                      >
+                        <ShoppingCart className="h-3.5 w-3.5 stroke-[2.3]" />
+                        Add to Cart
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

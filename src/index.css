@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --turiya-bg: #0c0703;
+    --turiya-surface: #160e06;
+    --turiya-gold-light: #f9e28c;
+    --turiya-gold: #e6b34c;
+    --turiya-gold-dark: #b88224;
+    --turiya-cream: #faf6ed;
+  }
+
+  html {
+    scroll-behavior: smooth;
+    background-color: #0c0703;
+  }
+
+  body {
+    font-family: "Inter", system-ui, -apple-system, sans-serif;
+    background-color: #0c0703;
+    color: #faf6ed;
+    overflow-x: hidden;
+  }
+}
+
+.font-serif-luxury {
+  font-family: "Playfair Display", "Cormorant Garamond", Georgia, serif;
+}
+
+.gold-gradient-text {
+  background: linear-gradient(135deg, #fff1b8 0%, #f3c861 45%, #c98f2b 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+.gold-pill-gradient {
+  background: linear-gradient(135deg, #f8d97c 0%, #e6b34c 55%, #c98d28 100%);
+}
+
+.gold-pill-gradient:hover {
+  background: linear-gradient(135deg, #ffe494 0%, #ecc060 55%, #d69a32 100%);
+}
+
+.turiya-card-cream {
+  background: linear-gradient(180deg, #fffdf9 0%, #f9f2e4 100%);
+}
+
+.turiya-category-card {
+  background: linear-gradient(105deg, #fffdf7 0%, #f9eed7 52%, #f1daaa 100%);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 3.2s ease-in-out infinite;
+}
