@@ -8,8 +8,6 @@ export function CartPage() {
     cartTotal,
     updateCartQty,
     removeFromCart,
-    placeOrder,
-    clearCart,
   } = useStore();
   const navigate = useNavigate();
 
@@ -18,9 +16,7 @@ export function CartPage() {
 
   const handleCheckout = () => {
     if (cart.length === 0) return;
-    placeOrder(cart);
-    clearCart();
-    navigate("/orders");
+    navigate("/checkout");
   };
 
   return (
@@ -145,7 +141,7 @@ export function CartPage() {
                   onClick={handleCheckout}
                   className="gold-pill-gradient mt-6 flex w-full items-center justify-center gap-2 rounded-full py-3.5 text-sm font-bold text-[#1a1005] shadow-lg transition active:scale-95"
                 >
-                  Place Order <ArrowRight className="h-4 w-4" />
+                  Proceed to Checkout <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </div>

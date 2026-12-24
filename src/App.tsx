@@ -18,6 +18,7 @@ import { OrdersPage } from "./pages/OrdersPage";
 import { AccountPage } from "./pages/AccountPage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { CartPage } from "./pages/CartPage";
+import { CheckoutPage } from "./pages/CheckoutPage";
 import { StoryPage } from "./pages/StoryPage";
 import { PolicyPage } from "./pages/PolicyPage";
 
@@ -47,6 +48,7 @@ function AppShell() {
     pathname === "/shop" ||
     isProductDetail ||
     pathname === "/cart" ||
+    pathname === "/checkout" ||
     pathname === "/story" ||
     pathname.startsWith("/policy");
 
@@ -65,6 +67,7 @@ function AppShell() {
           <Route path="/account" element={<AccountPage />} />
           <Route path="/product/:id" element={<ProductDetailPage />} />
           <Route path="/cart" element={<CartPage />} />
+          <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/story" element={<StoryPage />} />
           <Route path="/policy/:type" element={<PolicyPage />} />
           <Route path="*" element={<HomePage />} />

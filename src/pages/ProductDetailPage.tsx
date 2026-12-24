@@ -40,7 +40,7 @@ export function ProductDetailPage() {
 
   const handleBuyNow = () => {
     addToCart(product, qty);
-    navigate("/cart");
+    navigate("/checkout");
   };
 
   const handleShare = () => {
