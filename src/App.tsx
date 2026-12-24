@@ -7,8 +7,8 @@ import {
 } from "react-router-dom";
 import { StoreProvider, useStore } from "./context/StoreContext";
 import { TuriyaSplashWeb } from "./components/TuriyaSplashWeb";
-import { Header } from "./components/Header";
-import { BottomNav } from "./components/BottomNav";
+import { TuriyaHeader } from "./components/TuriyaHeader";
+import { TuriyaFooter } from "./components/TuriyaFooter";
 import { Footer } from "./components/Footer";
 import { WhatsAppFab } from "./components/WhatsAppFab";
 import { HomePage } from "./pages/HomePage";
@@ -51,12 +51,12 @@ function AppShell() {
     pathname.startsWith("/policy");
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#0c0703]">
+    <div className="flex min-h-dvh w-full flex-col overflow-x-clip bg-[#050403]">
       <ScrollToTop />
-      <Header showBack={showBack} showTagline={isProductDetail} />
+      <TuriyaHeader showBack={showBack} showTagline={isProductDetail} />
       <ToastBanner />
 
-      <main className={`flex-1 ${isProductDetail ? "pt-[86px] sm:pt-[94px]" : "pt-[68px] sm:pt-[76px]"}`}>
+      <main className="w-full flex-1 pt-[88px] sm:pt-[96px]">
         <Routes>
           <Route path="/" element={<HomePage />} />
           <Route path="/categories" element={<CategoriesPage />} />
@@ -73,7 +73,7 @@ function AppShell() {
 
       <Footer />
       <WhatsAppFab />
-      <BottomNav />
+      <TuriyaFooter />
     </div>
   );
 }

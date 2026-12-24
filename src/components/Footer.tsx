@@ -8,7 +8,7 @@ import {
 
 export function Footer() {
   return (
-    <footer className="border-t border-[#e6b34c]/25 bg-[#090502] pb-24 pt-12 text-[#d9ccb4] lg:pb-10">
+    <footer className="border-t border-[#e6b34c]/25 bg-[#090502] pb-28 pt-12 text-[#d9ccb4] lg:pb-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-2 lg:grid-cols-4">
           {/* Brand */}

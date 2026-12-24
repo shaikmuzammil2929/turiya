@@ -281,17 +281,17 @@ export function HomePage() {
       <section className="border-t border-[#e6b34c]/15 bg-[#120b05] py-12">
         <div className="mx-auto grid max-w-7xl grid-cols-1 items-center gap-8 px-4 sm:px-6 lg:grid-cols-2 lg:gap-12">
           <RevealOnScroll variant="left">
-            <div className="relative overflow-hidden rounded-2xl border border-[#e6b34c]/30 shadow-2xl">
+            <div className="overflow-hidden rounded-2xl border border-[#e6b34c]/30 bg-[#180f07] shadow-2xl">
               <img
                 src="/images/story-purity.png"
                 alt="The Journey of Turiya"
-                className="h-full w-full object-cover"
+                className="aspect-[4/3] w-full object-cover"
               />
-              <div className="absolute bottom-4 left-4 right-4 max-w-xs rounded-xl border border-[#e6b34c]/40 bg-[#120b05]/90 p-4 shadow-xl">
+              <div className="border-t border-[#e6b34c]/25 bg-[#120b05] px-4 py-3.5 sm:px-5 sm:py-4">
                 <p className="font-serif-luxury text-base font-bold text-[#f3c861]">
                   Purity &amp; Heritage First
                 </p>
-                <p className="mt-1 text-xs text-[#dfd2bc]">
+                <p className="mt-0.5 text-xs text-[#dfd2bc] sm:text-sm">
                   Reviving traditional crafts and pure rural produce for a
                   healthier tomorrow.
                 </p>
