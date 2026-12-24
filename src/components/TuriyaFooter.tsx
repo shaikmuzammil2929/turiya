@@ -70,7 +70,7 @@ export function TuriyaFooter() {
       </svg>
 
       {/* Nav Items Row */}
-      <div className="mx-auto grid h-[74px] w-full max-w-lg grid-cols-5 items-end px-2 pb-2">
+      <div className="mx-auto grid h-[76px] w-full max-w-lg grid-cols-5 items-end px-1.5 pb-2">
         {/* 1. Home */}
         <button
           type="button"
@@ -79,19 +79,19 @@ export function TuriyaFooter() {
         >
           <motion.div
             whileTap={{ scale: 0.92 }}
-            className={`flex h-[58px] w-[66px] flex-col items-center justify-center rounded-2xl transition-all duration-200 ${
+            className={`flex h-[56px] w-full max-w-[64px] flex-col items-center justify-center rounded-2xl transition-all duration-200 ${
               activeTab === "home"
                 ? "bg-gradient-to-b from-[#ffe073] via-[#f2c13c] to-[#c98b16] text-[#0b0804] shadow-[0_4px_14px_rgba(242,193,60,0.35)]"
                 : "text-[#eac462]"
             }`}
           >
             <Home
-              className="h-6 w-6"
+              className="h-5 w-5"
               strokeWidth={activeTab === "home" ? 2.2 : 1.8}
               fill={activeTab === "home" ? "currentColor" : "none"}
             />
             <span
-              className={`mt-1 text-[11px] leading-none ${
+              className={`mt-1 whitespace-nowrap text-[10px] leading-none sm:text-[11px] ${
                 activeTab === "home"
                   ? "font-bold text-[#0b0804]"
                   : "font-medium text-white"
@@ -110,15 +110,15 @@ export function TuriyaFooter() {
         >
           <motion.div
             whileTap={{ scale: 0.92 }}
-            className={`flex h-[58px] w-[66px] flex-col items-center justify-center rounded-2xl transition-all duration-200 ${
+            className={`flex h-[56px] w-full max-w-[64px] flex-col items-center justify-center rounded-2xl transition-all duration-200 ${
               activeTab === "categories"
                 ? "bg-gradient-to-b from-[#ffe073] via-[#f2c13c] to-[#c98b16] text-[#0b0804] shadow-[0_4px_14px_rgba(242,193,60,0.35)]"
                 : "text-[#eac462]"
             }`}
           >
-            <LayoutGrid className="h-6 w-6" strokeWidth={1.8} />
+            <LayoutGrid className="h-5 w-5" strokeWidth={1.8} />
             <span
-              className={`mt-1 text-[11px] leading-none ${
+              className={`mt-1 whitespace-nowrap text-[10px] leading-none sm:text-[11px] ${
                 activeTab === "categories"
                   ? "font-bold text-[#0b0804]"
                   : "font-medium text-white"
@@ -133,16 +133,16 @@ export function TuriyaFooter() {
         <button
           type="button"
           onClick={() => handleSelect("shop")}
-          className="relative flex flex-col items-center justify-end pb-1 focus:outline-none"
+          className="relative flex h-[56px] flex-col items-center justify-end pb-1.5 focus:outline-none"
         >
           <motion.div
             whileTap={{ scale: 0.9 }}
             transition={{ type: "spring", stiffness: 450, damping: 20 }}
-            className="absolute -top-[58px] flex h-[62px] w-[62px] items-center justify-center rounded-full border-2 border-[#ffe999]/70 bg-gradient-to-b from-[#ffe47e] via-[#f0bc36] to-[#c48312] text-[#0b0804] shadow-[0_6px_18px_rgba(240,188,54,0.45)]"
+            className="absolute -top-[34px] flex h-[56px] w-[56px] items-center justify-center rounded-full border-2 border-[#ffe999]/70 bg-gradient-to-b from-[#ffe47e] via-[#f0bc36] to-[#c48312] text-[#0b0804] shadow-[0_6px_18px_rgba(240,188,54,0.45)]"
           >
-            <ShoppingCart className="h-7 w-7" strokeWidth={2.2} />
+            <ShoppingCart className="h-6 w-6" strokeWidth={2.2} />
           </motion.div>
-          <span className="mt-auto text-[11px] font-semibold leading-none text-white">
+          <span className="whitespace-nowrap text-[10px] font-semibold leading-none text-white sm:text-[11px]">
             Shop Now
           </span>
         </button>
@@ -155,15 +155,15 @@ export function TuriyaFooter() {
         >
           <motion.div
             whileTap={{ scale: 0.92 }}
-            className={`flex h-[58px] w-[66px] flex-col items-center justify-center rounded-2xl transition-all duration-200 ${
+            className={`flex h-[56px] w-full max-w-[64px] flex-col items-center justify-center rounded-2xl transition-all duration-200 ${
               activeTab === "orders"
                 ? "bg-gradient-to-b from-[#ffe073] via-[#f2c13c] to-[#c98b16] text-[#0b0804] shadow-[0_4px_14px_rgba(242,193,60,0.35)]"
                 : "text-[#eac462]"
             }`}
           >
-            <Package className="h-6 w-6" strokeWidth={1.8} />
+            <Package className="h-5 w-5" strokeWidth={1.8} />
             <span
-              className={`mt-1 text-[11px] leading-none ${
+              className={`mt-1 whitespace-nowrap text-[10px] leading-none sm:text-[11px] ${
                 activeTab === "orders"
                   ? "font-bold text-[#0b0804]"
                   : "font-medium text-white"
@@ -182,15 +182,15 @@ export function TuriyaFooter() {
         >
           <motion.div
             whileTap={{ scale: 0.92 }}
-            className={`flex h-[58px] w-[66px] flex-col items-center justify-center rounded-2xl transition-all duration-200 ${
+            className={`flex h-[56px] w-full max-w-[64px] flex-col items-center justify-center rounded-2xl transition-all duration-200 ${
               activeTab === "account"
                 ? "bg-gradient-to-b from-[#ffe073] via-[#f2c13c] to-[#c98b16] text-[#0b0804] shadow-[0_4px_14px_rgba(242,193,60,0.35)]"
                 : "text-[#eac462]"
             }`}
           >
-            <User className="h-6 w-6" strokeWidth={1.8} />
+            <User className="h-5 w-5" strokeWidth={1.8} />
             <span
-              className={`mt-1 text-[11px] leading-none ${
+              className={`mt-1 whitespace-nowrap text-[10px] leading-none sm:text-[11px] ${
                 activeTab === "account"
                   ? "font-bold text-[#0b0804]"
                   : "font-medium text-white"

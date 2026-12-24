@@ -74,7 +74,7 @@ export function HomePage() {
               <img
                 src={s.image}
                 alt={s.title.replace("\n", " ")}
-                className="h-full w-full object-cover object-right sm:object-center"
+                className="h-[114%] w-full -translate-y-[12%] object-cover object-right sm:object-center"
               />
               {/* Clarity scrim on left for mobile & desktop readability */}
               <div className="absolute inset-0 bg-gradient-to-r from-[#0a0502]/92 via-[#0a0502]/55 to-transparent sm:via-[#0a0502]/40" />

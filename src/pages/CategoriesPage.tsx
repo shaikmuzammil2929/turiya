@@ -46,35 +46,36 @@ export function CategoriesPage() {
             <RevealOnScroll key={cat.id} delayMs={idx * 110} variant="up">
               <Link
                 to={`/shop?cat=${cat.id}`}
-                className="turiya-category-card group grid grid-cols-12 items-stretch overflow-hidden rounded-2xl border-2 border-[#e6b34c]/70 shadow-xl transition hover:-translate-y-0.5 hover:shadow-2xl"
+                className="group relative flex min-h-[190px] items-center overflow-hidden rounded-2xl border-2 border-[#e6b34c]/70 bg-white shadow-xl transition hover:-translate-y-0.5 hover:shadow-2xl sm:min-h-[250px]"
               >
-              {/* Left Text */}
-              <div className="col-span-6 flex flex-col justify-between p-4 sm:col-span-5 sm:p-7">
-                <div>
-                  <CategoryIcon id={cat.id} />
-                  <h2 className="mt-2 font-serif-luxury text-xl font-bold leading-tight text-[#1c1104] sm:text-3xl">
-                    {cat.name}
-                  </h2>
-                  <p className="mt-1.5 text-xs leading-relaxed text-[#4f381b] sm:text-sm">
-                    {cat.description}
-                  </p>
-                </div>
-
-                <div className="mt-4">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1a1005] px-4 py-2 text-xs font-bold text-[#f9e28c] shadow transition group-hover:bg-[#321e0a] sm:px-5 sm:py-2.5 sm:text-sm">
-                    Explore <ArrowRight className="h-3.5 w-3.5" />
-                  </span>
-                </div>
-              </div>
-
-              {/* Right Image */}
-              <div className="col-span-6 overflow-hidden sm:col-span-7">
+                {/* Full Background Image */}
                 <img
                   src={cat.image}
                   alt={cat.name}
-                  className="h-full min-h-[175px] w-full object-cover transition duration-500 group-hover:scale-105 sm:min-h-[240px]"
+                  className="absolute inset-0 h-full w-full object-cover object-right transition duration-500 group-hover:scale-105"
                 />
-              </div>
+
+                {/* Warm Cream Gradient Scrim for Left Text Clarity */}
+                <div className="absolute inset-0 bg-gradient-to-r from-[#fffdf7] via-[#f9eed7]/95 via-45% to-transparent sm:via-42%" />
+
+                {/* Left Text Content */}
+                <div className="relative z-10 flex w-[60%] flex-col justify-between p-4 sm:w-[48%] sm:p-8">
+                  <div>
+                    <CategoryIcon id={cat.id} />
+                    <h2 className="mt-2 font-serif-luxury text-xl font-bold leading-tight text-[#1c1104] sm:text-3xl">
+                      {cat.name}
+                    </h2>
+                    <p className="mt-1.5 text-xs leading-relaxed text-[#4f381b] sm:text-sm">
+                      {cat.description}
+                    </p>
+                  </div>
+
+                  <div className="mt-4">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#1a1005] px-4 py-2 text-xs font-bold text-[#f9e28c] shadow transition group-hover:bg-[#321e0a] sm:px-5 sm:py-2.5 sm:text-sm">
+                      Explore <ArrowRight className="h-3.5 w-3.5" />
+                    </span>
+                  </div>
+                </div>
               </Link>
             </RevealOnScroll>
           ))}
