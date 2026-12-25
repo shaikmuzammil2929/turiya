@@ -22,6 +22,8 @@ import { CheckoutPage } from "./pages/CheckoutPage";
 import { StoryPage } from "./pages/StoryPage";
 import { PolicyPage } from "./pages/PolicyPage";
 import { AdminPage } from "./pages/AdminPage";
+import { MyAddressesPage } from "./pages/MyAddressesPage";
+import { SupportPage } from "./pages/SupportPage";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -50,6 +52,8 @@ function AppShell() {
     isProductDetail ||
     pathname === "/cart" ||
     pathname === "/checkout" ||
+    pathname === "/addresses" ||
+    pathname === "/support" ||
     pathname === "/story" ||
     pathname.startsWith("/policy");
 
@@ -69,6 +73,8 @@ function AppShell() {
           <Route path="/product/:id" element={<ProductDetailPage />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/checkout" element={<CheckoutPage />} />
+          <Route path="/addresses" element={<MyAddressesPage />} />
+          <Route path="/support" element={<SupportPage />} />
           <Route path="/story" element={<StoryPage />} />
           <Route path="/policy/:type" element={<PolicyPage />} />
           <Route path="/admin" element={<AdminPage />} />

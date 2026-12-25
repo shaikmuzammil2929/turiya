@@ -30,35 +30,82 @@ const INDIAN_STATES = [
 ];
 
 export function CheckoutPage() {
-  const { cart, cartTotal, placeOrder, clearCart, showToast } = useStore();
+  const {
+    cart,
+    cartTotal,
+    addresses,
+    defaultAddress,
+    addAddress,
+    placeOrder,
+    clearCart,
+    showToast,
+  } = useStore();
   const navigate = useNavigate();
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>(
+    defaultAddress?.id || "new"
+  );
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("upi");
   const [upiId, setUpiId] = useState("priya.reddy@okicici");
   const [form, setForm] = useState({
-    fullName: "",
-    phone: "",
-    address: "",
-    city: "",
-    state: "",
-    pincode: "",
+    fullName: defaultAddress?.fullName || "",
+    phone: defaultAddress?.mobile || "",
+    address: defaultAddress
+      ? `${defaultAddress.houseFlat}, ${defaultAddress.streetAddress}`
+      : "",
+    city: defaultAddress?.city || "",
+    state: defaultAddress?.state || "",
+    pincode: defaultAddress?.pincode || "",
   });
+
+  const activeSavedAddress = addresses.find((a) => a.id === selectedAddressId);
 
   const deliveryFee = cartTotal >= 499 || cartTotal === 0 ? 0 : 49;
   const grandTotal = cartTotal + deliveryFee;
 
+  const handleSelectSaved = (id: string) => {
+    setSelectedAddressId(id);
+    const addr = addresses.find((a) => a.id === id);
+    if (addr) {
+      setForm({
+        fullName: addr.fullName,
+        phone: addr.mobile,
+        address: `${addr.houseFlat}, ${addr.streetAddress}`,
+        city: addr.city,
+        state: addr.state,
+        pincode: addr.pincode,
+      });
+    }
+  };
+
   const handleStep1Continue = () => {
-    if (
-      !form.fullName.trim() ||
-      !form.phone.trim() ||
-      !form.address.trim() ||
-      !form.city.trim() ||
-      !form.state.trim() ||
-      !form.pincode.trim()
-    ) {
-      showToast("Please fill all required shipping details (*)");
-      return;
+    if (selectedAddressId === "new") {
+      if (
+        !form.fullName.trim() ||
+        !form.phone.trim() ||
+        !form.address.trim() ||
+        !form.city.trim() ||
+        !form.state.trim() ||
+        !form.pincode.trim()
+      ) {
+        showToast("Please fill all required shipping details (*)");
+        return;
+      }
+      const created = addAddress({
+        type: "Home",
+        label: "Delivery Address",
+        fullName: form.fullName.trim(),
+        mobile: form.phone.trim(),
+        houseFlat: form.address.trim(),
+        streetAddress: "",
+        area: form.city.trim(),
+        city: form.city.trim(),
+        state: form.state.trim(),
+        pincode: form.pincode.trim(),
+        isDefault: addresses.length === 0,
+      });
+      setSelectedAddressId(created.id);
     }
     setStep(2);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -70,7 +117,18 @@ export function CheckoutPage() {
       navigate("/shop");
       return;
     }
-    placeOrder(cart);
+    const addrObj = activeSavedAddress;
+    const deliveryText = addrObj
+      ? `${addrObj.houseFlat}${addrObj.streetAddress ? `, ${addrObj.streetAddress}` : ""}, ${addrObj.city}, ${addrObj.state} - ${addrObj.pincode}`
+      : `${form.address}, ${form.city}, ${form.state} - ${form.pincode}`;
+
+    placeOrder(cart, {
+      customerName: addrObj?.fullName || form.fullName,
+      customerPhone: addrObj?.mobile || form.phone,
+      deliveryAddress: deliveryText,
+      paymentMethod:
+        paymentOptions.find((p) => p.id === paymentMethod)?.label || "UPI",
+    });
     clearCart();
     navigate("/orders");
   };
@@ -159,14 +217,86 @@ export function CheckoutPage() {
 
             {step === 1 && (
               <>
-                {/* Shipping Details */}
-                <div className="flex items-center gap-2.5 border-b border-[#efe4cf] pb-3">
-                  <Truck className="h-5 w-5 text-[#1a1005]" />
-                  <h2 className="font-serif-luxury text-xl font-bold text-[#1a1005]">
-                    Shipping Details
-                  </h2>
+                {/* Saved Addresses Selector */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#efe4cf] pb-3">
+                  <div className="flex items-center gap-2.5">
+                    <Truck className="h-5 w-5 text-[#1a1005]" />
+                    <h2 className="font-serif-luxury text-xl font-bold text-[#1a1005]">
+                      Shipping Details
+                    </h2>
+                  </div>
+                  <Link
+                    to="/addresses"
+                    className="text-xs font-bold text-[#8a5d19] underline"
+                  >
+                    Manage Addresses
+                  </Link>
                 </div>
 
+                {addresses.length > 0 && (
+                  <div className="mt-4 space-y-2.5">
+                    <p className="text-xs font-bold uppercase tracking-wider text-[#5c4318]">
+                      Select Saved Address
+                    </p>
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      {addresses.map((addr) => {
+                        const isSel = selectedAddressId === addr.id;
+                        return (
+                          <button
+                            key={addr.id}
+                            type="button"
+                            onClick={() => handleSelectSaved(addr.id)}
+                            className={`rounded-2xl border-2 p-3 text-left text-xs transition ${
+                              isSel
+                                ? "border-[#c98b18] bg-[#fff8e6] shadow-sm"
+                                : "border-[#e6d7bd] bg-white hover:border-[#c98b18]/50"
+                            }`}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-bold text-[#1a1005]">
+                                {addr.label || addr.type}
+                              </span>
+                              {addr.isDefault && (
+                                <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                  Default
+                                </span>
+                              )}
+                            </div>
+                            <p className="mt-1 font-medium text-[#3f2c12]">
+                              {addr.fullName} • {addr.mobile}
+                            </p>
+                            <p className="mt-0.5 line-clamp-2 text-[#6e5c42]">
+                              {addr.houseFlat}, {addr.streetAddress}, {addr.city} – {addr.pincode}
+                            </p>
+                          </button>
+                        );
+                      })}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedAddressId("new");
+                          setForm({
+                            fullName: "",
+                            phone: "",
+                            address: "",
+                            city: "",
+                            state: "",
+                            pincode: "",
+                          });
+                        }}
+                        className={`flex items-center justify-center rounded-2xl border-2 border-dashed p-3 text-xs font-bold transition ${
+                          selectedAddressId === "new"
+                            ? "border-[#c98b18] bg-[#fff8e6] text-[#1a1005]"
+                            : "border-[#d6c29f] bg-white text-[#5c4318]"
+                        }`}
+                      >
+                        + Add New Delivery Address
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {(selectedAddressId === "new" || addresses.length === 0) && (
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div>
                     <label className="block text-xs font-semibold text-[#3f2c12]">
@@ -264,6 +394,7 @@ export function CheckoutPage() {
                     />
                   </div>
                 </div>
+                )}
 
                 {/* Payment Method */}
                 <div className="mt-7 flex items-center gap-2.5 border-b border-[#efe4cf] pb-3">

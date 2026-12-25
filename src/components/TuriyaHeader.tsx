@@ -98,12 +98,14 @@ export function TuriyaHeader({
             </motion.div>
 
             {/* Desktop Nav */}
-            <nav className="hidden items-center gap-5 pl-6 text-sm font-medium text-[#e9dcc4] lg:flex">
+            <nav className="hidden items-center gap-4 pl-6 text-sm font-medium text-[#e9dcc4] lg:flex">
               {[
                 { label: "Home", to: "/" },
                 { label: "Categories", to: "/categories" },
                 { label: "Shop Now", to: "/shop" },
                 { label: "My Orders", to: "/orders" },
+                { label: "My Addresses", to: "/addresses" },
+                { label: "Support", to: "/support" },
                 { label: "Account", to: "/account" },
               ].map((link) => (
                 <Link
@@ -226,6 +228,8 @@ export function TuriyaHeader({
                   { label: "Categories", to: "/categories" },
                   { label: "Shop Now", to: "/shop" },
                   { label: "My Orders", to: "/orders" },
+                  { label: "My Addresses", to: "/addresses" },
+                  { label: "Support", to: "/support" },
                   { label: "My Cart", to: "/cart" },
                   { label: "Account", to: "/account" },
                   { label: "Our Heritage Story", to: "/story" },

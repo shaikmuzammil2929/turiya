@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { MessageSquare, Send, ShieldCheck, X } from "lucide-react";
+import { MessageSquare, Paperclip, Send, ShieldCheck, X } from "lucide-react";
 import { useStore } from "../context/StoreContext";
 
 const QUICK_PROMPTS = [
@@ -10,9 +10,15 @@ const QUICK_PROMPTS = [
 ];
 
 export function SupportChatModal() {
-  const { isChatOpen, closeChat, chatMessages, sendCustomerMessage } =
-    useStore();
+  const {
+    isChatOpen,
+    closeChat,
+    chatMessages,
+    chatResolved,
+    sendCustomerMessage,
+  } = useStore();
   const [input, setInput] = useState("");
+  const [attachment, setAttachment] = useState("");
   const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
@@ -25,9 +31,10 @@ export function SupportChatModal() {
 
   const handleSend = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim()) return;
-    sendCustomerMessage(input);
+    if (!input.trim() && !attachment) return;
+    sendCustomerMessage(input, attachment || undefined);
     setInput("");
+    setAttachment("");
   };
 
   return (
@@ -45,7 +52,9 @@ export function SupportChatModal() {
               </h3>
               <p className="flex items-center gap-1 text-[11px] text-emerald-400">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                Connected to Admin Panel
+                {chatResolved
+                  ? "Marked Resolved (reply to reopen)"
+                  : "Connected to Admin Panel"}
               </p>
             </div>
           </div>
@@ -78,7 +87,12 @@ export function SupportChatModal() {
                       : "rounded-bl-sm border border-[#e6b34c]/30 bg-[#1b1108] text-[#f5ebd6]"
                   }`}
                 >
-                  {msg.text}
+                  <p>{msg.text}</p>
+                  {msg.attachmentName && (
+                    <span className="mt-1 inline-flex items-center gap-1 rounded bg-black/15 px-2 py-0.5 text-[10px]">
+                      <Paperclip className="h-3 w-3" /> {msg.attachmentName}
+                    </span>
+                  )}
                 </div>
                 <span className="mt-1 px-1 text-[10px] text-[#9c8e77]">
                   {isCust ? "You" : "Turiya Admin"} • {msg.timestamp}
@@ -107,7 +121,7 @@ export function SupportChatModal() {
         <div className="flex items-center justify-between bg-[#0c0703] px-4 py-1.5 text-[11px] text-[#9c8e77]">
           <span className="flex items-center gap-1">
             <ShieldCheck className="h-3.5 w-3.5 text-[#e6b34c]" />
-            Session routed to Admin
+            Session synced with Admin
           </span>
           <Link
             to="/admin"
@@ -118,11 +132,36 @@ export function SupportChatModal() {
           </Link>
         </div>
 
+        {/* Attachment preview */}
+        {attachment && (
+          <div className="flex items-center justify-between bg-[#1b1108] px-4 py-1 text-xs text-[#f3c861]">
+            <span>Attached: {attachment}</span>
+            <button type="button" onClick={() => setAttachment("")}>
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+
         {/* Input */}
         <form
           onSubmit={handleSend}
           className="flex items-center gap-2 border-t border-[#e6b34c]/25 bg-[#090502] p-3"
         >
+          <label
+            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-[#e6b34c]/30 text-[#eac462] hover:bg-[#e6b34c]/10"
+            title="Attach image"
+          >
+            <Paperclip className="h-4 w-4" />
+            <input
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) setAttachment(f.name);
+              }}
+            />
+          </label>
           <input
             type="text"
             value={input}

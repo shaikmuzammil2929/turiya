@@ -1,5 +1,22 @@
-import React, { createContext, useContext, useState } from "react";
-import { INITIAL_ORDERS, OrderItem, Product, PRODUCTS } from "../data/turiyaData";
+import React, { createContext, useContext, useEffect, useState } from "react";
+import {
+  AddressItem,
+  CategoryItem,
+  CustomerRecord,
+  INITIAL_ADDRESSES,
+  INITIAL_CATEGORIES,
+  INITIAL_CUSTOMERS,
+  INITIAL_ORDERS,
+  INITIAL_PRODUCTS,
+  INITIAL_SUBCATEGORIES,
+  INITIAL_TICKETS,
+  OrderItem,
+  OrderStatus,
+  Product,
+  SubcategoryItem,
+  SupportTicket,
+  TicketStatus,
+} from "../data/turiyaData";
 
 export interface CartItem {
   product: Product;
@@ -10,7 +27,9 @@ export interface ChatMessage {
   id: string;
   sender: "customer" | "admin";
   text: string;
+  attachmentName?: string;
   timestamp: string;
+  readByAdmin?: boolean;
 }
 
 export interface InquiryRecord {
@@ -21,35 +40,22 @@ export interface InquiryRecord {
   submittedAt: string;
 }
 
-interface StoreContextValue {
-  cart: CartItem[];
-  wishlist: string[];
-  orders: OrderItem[];
-  searchQuery: string;
-  setSearchQuery: (q: string) => void;
-  addToCart: (product: Product, qty?: number) => void;
-  removeFromCart: (productId: string) => void;
-  updateCartQty: (productId: string, qty: number) => void;
-  clearCart: () => void;
-  toggleWishlist: (productId: string) => void;
-  placeOrder: (items: CartItem[]) => string;
-  cancelOrder: (orderId: string) => void;
-  toastMessage: string | null;
-  showToast: (msg: string) => void;
-  cartCount: number;
-  cartTotal: number;
-  // In-app live support chat & admin panel state
-  isChatOpen: boolean;
-  openChat: () => void;
-  closeChat: () => void;
-  chatMessages: ChatMessage[];
-  sendCustomerMessage: (text: string) => void;
-  sendAdminReply: (text: string) => void;
-  inquiries: InquiryRecord[];
-  submitInquiry: (name: string, phone: string, message: string) => void;
-}
+const STORAGE_KEY = "turiya_store_v3";
 
-const StoreContext = createContext<StoreContextValue | null>(null);
+interface PersistedState {
+  categories: CategoryItem[];
+  subcategories: SubcategoryItem[];
+  products: Product[];
+  orders: OrderItem[];
+  addresses: AddressItem[];
+  tickets: SupportTicket[];
+  customers: CustomerRecord[];
+  chatMessages: ChatMessage[];
+  chatResolved: boolean;
+  inquiries: InquiryRecord[];
+  cart: { productId: string; quantity: number }[];
+  wishlist: string[];
+}
 
 function nowTime() {
   return new Date().toLocaleTimeString([], {
@@ -58,30 +64,173 @@ function nowTime() {
   });
 }
 
+function loadInitial(): PersistedState {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<PersistedState>;
+      if (parsed && Array.isArray(parsed.products) && parsed.products.length > 0) {
+        return {
+          categories: parsed.categories || INITIAL_CATEGORIES,
+          subcategories: parsed.subcategories || INITIAL_SUBCATEGORIES,
+          products: parsed.products || INITIAL_PRODUCTS,
+          orders: parsed.orders || INITIAL_ORDERS,
+          addresses: parsed.addresses || INITIAL_ADDRESSES,
+          tickets: parsed.tickets || INITIAL_TICKETS,
+          customers: parsed.customers || INITIAL_CUSTOMERS,
+          chatMessages: parsed.chatMessages || [
+            {
+              id: "msg-welcome",
+              sender: "admin",
+              text: "Namaste! Welcome to Turiya Concierge. How can we assist you today?",
+              timestamp: "Just now",
+              readByAdmin: true,
+            },
+          ],
+          chatResolved: Boolean(parsed.chatResolved),
+          inquiries: parsed.inquiries || [],
+          cart: parsed.cart || [
+            { productId: "etikoppaka-ganesha", quantity: 1 },
+            { productId: "daily-groceries-combo", quantity: 1 },
+            { productId: "traditional-cotton-saree", quantity: 1 },
+          ],
+          wishlist: parsed.wishlist || ["etikoppaka-ganesha", "traditional-cotton-saree"],
+        };
+      }
+    }
+  } catch {
+    // fallback to defaults
+  }
+  return {
+    categories: INITIAL_CATEGORIES,
+    subcategories: INITIAL_SUBCATEGORIES,
+    products: INITIAL_PRODUCTS,
+    orders: INITIAL_ORDERS,
+    addresses: INITIAL_ADDRESSES,
+    tickets: INITIAL_TICKETS,
+    customers: INITIAL_CUSTOMERS,
+    chatMessages: [
+      {
+        id: "msg-welcome",
+        sender: "admin",
+        text: "Namaste! Welcome to Turiya Concierge. How can we assist you today?",
+        timestamp: "Just now",
+        readByAdmin: true,
+      },
+    ],
+    chatResolved: false,
+    inquiries: [],
+    cart: [
+      { productId: "etikoppaka-ganesha", quantity: 1 },
+      { productId: "daily-groceries-combo", quantity: 1 },
+      { productId: "traditional-cotton-saree", quantity: 1 },
+    ],
+    wishlist: ["etikoppaka-ganesha", "traditional-cotton-saree"],
+  };
+}
+
+interface StoreContextValue {
+  categories: CategoryItem[];
+  subcategories: SubcategoryItem[];
+  products: Product[];
+  orders: OrderItem[];
+  addresses: AddressItem[];
+  defaultAddress: AddressItem | undefined;
+  tickets: SupportTicket[];
+  customers: CustomerRecord[];
+  cart: CartItem[];
+  wishlist: string[];
+  searchQuery: string;
+  setSearchQuery: (q: string) => void;
+  addToCart: (product: Product, qty?: number) => void;
+  removeFromCart: (productId: string) => void;
+  updateCartQty: (productId: string, qty: number) => void;
+  clearCart: () => void;
+  toggleWishlist: (productId: string) => void;
+  placeOrder: (
+    items: CartItem[],
+    meta?: {
+      customerName?: string;
+      customerPhone?: string;
+      deliveryAddress?: string;
+      paymentMethod?: string;
+    }
+  ) => string;
+  cancelOrder: (orderId: string, reason?: string) => void;
+  updateOrderStatus: (orderId: string, status: OrderStatus) => void;
+  reorderOrder: (order: OrderItem) => boolean;
+  // Category CRUD
+  addCategory: (cat: Omit<CategoryItem, "id">) => void;
+  updateCategory: (id: string, patch: Partial<CategoryItem>) => void;
+  deleteCategory: (id: string) => void;
+  // Subcategory CRUD
+  addSubcategory: (sub: Omit<SubcategoryItem, "id">) => void;
+  updateSubcategory: (id: string, patch: Partial<SubcategoryItem>) => void;
+  deleteSubcategory: (id: string) => void;
+  // Product CRUD
+  addProduct: (prod: Omit<Product, "id">) => void;
+  updateProduct: (id: string, patch: Partial<Product>) => void;
+  deleteProduct: (id: string) => void;
+  // Address CRUD
+  addAddress: (addr: Omit<AddressItem, "id">) => AddressItem;
+  updateAddress: (id: string, patch: Partial<AddressItem>) => void;
+  deleteAddress: (id: string) => void;
+  setDefaultAddress: (id: string) => void;
+  // Tickets
+  createTicket: (ticket: Omit<SupportTicket, "id" | "status" | "createdAt">) => SupportTicket;
+  updateTicketStatus: (id: string, status: TicketStatus, adminNote?: string) => void;
+  // Customers
+  toggleCustomerActive: (id: string) => void;
+  // Chat
+  isChatOpen: boolean;
+  openChat: () => void;
+  closeChat: () => void;
+  chatMessages: ChatMessage[];
+  chatResolved: boolean;
+  unreadAdminCount: number;
+  sendCustomerMessage: (text: string, attachmentName?: string) => void;
+  sendAdminReply: (text: string) => void;
+  markAdminChatRead: () => void;
+  setChatResolvedStatus: (resolved: boolean) => void;
+  inquiries: InquiryRecord[];
+  submitInquiry: (name: string, phone: string, message: string) => void;
+  toastMessage: string | null;
+  showToast: (msg: string) => void;
+  cartCount: number;
+  cartTotal: number;
+}
+
+const StoreContext = createContext<StoreContextValue | null>(null);
+
 export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [cart, setCart] = useState<CartItem[]>([
-    { product: PRODUCTS[0], quantity: 1 },
-    { product: PRODUCTS[1], quantity: 1 },
-    { product: PRODUCTS[2], quantity: 1 },
-  ]);
-  const [wishlist, setWishlist] = useState<string[]>([
-    "etikoppaka-ganesha",
-    "traditional-cotton-saree",
-  ]);
-  const [orders, setOrders] = useState<OrderItem[]>(INITIAL_ORDERS);
+  const [state, setState] = useState<PersistedState>(loadInitial);
   const [searchQuery, setSearchQuery] = useState("");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-
   const [isChatOpen, setIsChatOpen] = useState(false);
-  const [chatMessages, setChatMessages] = useState<ChatMessage[]>([
-    {
-      id: "msg-welcome",
-      sender: "admin",
-      text: "Namaste! Welcome to Turiya Concierge. How can we assist you today?",
-      timestamp: "Just now",
-    },
-  ]);
-  const [inquiries, setInquiries] = useState<InquiryRecord[]>([]);
+
+  // Save to localStorage whenever state changes
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {
+      // ignore quota errors
+    }
+  }, [state]);
+
+  // Cross-tab synchronization
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY && e.newValue) {
+        try {
+          setState(JSON.parse(e.newValue));
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -93,17 +242,333 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const openChat = () => setIsChatOpen(true);
   const closeChat = () => setIsChatOpen(false);
 
-  const sendCustomerMessage = (text: string) => {
+  // Resolve cart items with live product prices & stock
+  const cart: CartItem[] = state.cart
+    .map((ci) => {
+      const prod = state.products.find((p) => p.id === ci.productId);
+      return prod ? { product: prod, quantity: ci.quantity } : null;
+    })
+    .filter((x): x is CartItem => Boolean(x));
+
+  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const cartTotal = cart.reduce(
+    (sum, item) => sum + item.product.price * item.quantity,
+    0
+  );
+
+  const defaultAddress =
+    state.addresses.find((a) => a.isDefault) || state.addresses[0];
+
+  const addToCart = (product: Product, qty = 1) => {
+    if (!product.inStock || product.stock <= 0) {
+      showToast(`"${product.shortName}" is currently out of stock`);
+      return;
+    }
+    setState((prev) => {
+      const existing = prev.cart.find((c) => c.productId === product.id);
+      const nextCart = existing
+        ? prev.cart.map((c) =>
+            c.productId === product.id
+              ? { ...c, quantity: c.quantity + qty }
+              : c
+          )
+        : [...prev.cart, { productId: product.id, quantity: qty }];
+      return { ...prev, cart: nextCart };
+    });
+    showToast(`Added "${product.shortName}" to Cart`);
+  };
+
+  const removeFromCart = (productId: string) => {
+    setState((prev) => ({
+      ...prev,
+      cart: prev.cart.filter((c) => c.productId !== productId),
+    }));
+  };
+
+  const updateCartQty = (productId: string, qty: number) => {
+    if (qty <= 0) {
+      removeFromCart(productId);
+      return;
+    }
+    setState((prev) => ({
+      ...prev,
+      cart: prev.cart.map((c) =>
+        c.productId === productId ? { ...c, quantity: qty } : c
+      ),
+    }));
+  };
+
+  const clearCart = () => setState((prev) => ({ ...prev, cart: [] }));
+
+  const toggleWishlist = (productId: string) => {
+    setState((prev) => {
+      const exists = prev.wishlist.includes(productId);
+      showToast(exists ? "Removed from Wishlist" : "Saved to Wishlist");
+      return {
+        ...prev,
+        wishlist: exists
+          ? prev.wishlist.filter((id) => id !== productId)
+          : [...prev.wishlist, productId],
+      };
+    });
+  };
+
+  const placeOrder: StoreContextValue["placeOrder"] = (items, meta) => {
+    const newId = `#TY${Math.floor(12600 + Math.random() * 900)}`;
+    const today = "25 Dec 2026";
+    const addrText =
+      meta?.deliveryAddress ||
+      (defaultAddress
+        ? `${defaultAddress.houseFlat}, ${defaultAddress.area}, ${defaultAddress.city} - ${defaultAddress.pincode}`
+        : "Hyderabad, Telangana");
+
+    const created: OrderItem[] = items.map((item, idx) => ({
+      id: idx === 0 ? newId : `${newId}-${idx + 1}`,
+      productId: item.product.id,
+      productName: item.product.name,
+      image: item.product.image,
+      qty: item.quantity,
+      price: item.product.price * item.quantity,
+      placedOn: today,
+      status: "Confirmed",
+      category: item.product.category,
+      customerName: meta?.customerName || defaultAddress?.fullName || "Priya Reddy",
+      customerPhone: meta?.customerPhone || defaultAddress?.mobile || "+91 98765 43210",
+      deliveryAddress: addrText,
+      paymentMethod: meta?.paymentMethod || "UPI",
+      paymentStatus: meta?.paymentMethod === "Cash on Delivery" ? "Pending" : "Paid",
+    }));
+
+    setState((prev) => ({
+      ...prev,
+      orders: [...created, ...prev.orders],
+      products: prev.products.map((p) => {
+        const bought = items.find((i) => i.product.id === p.id);
+        if (!bought) return p;
+        const nextStock = Math.max(0, p.stock - bought.quantity);
+        return { ...p, stock: nextStock, inStock: nextStock > 0 };
+      }),
+    }));
+    showToast(`Order ${newId} placed successfully!`);
+    return newId;
+  };
+
+  const cancelOrder = (orderId: string, reason?: string) => {
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) =>
+        o.id === orderId && o.status !== "Delivered"
+          ? {
+              ...o,
+              status: "Cancelled",
+              paymentStatus: o.paymentStatus === "Paid" ? "Refunded" : o.paymentStatus,
+              cancellationReason: reason || "Customer requested cancellation",
+            }
+          : o
+      ),
+    }));
+    showToast(`Order ${orderId} cancelled & Admin notified`);
+  };
+
+  const updateOrderStatus = (orderId: string, status: OrderStatus) => {
+    setState((prev) => ({
+      ...prev,
+      orders: prev.orders.map((o) => (o.id === orderId ? { ...o, status } : o)),
+    }));
+    showToast(`Order ${orderId} updated to ${status}`);
+  };
+
+  const reorderOrder = (order: OrderItem) => {
+    const prod = state.products.find(
+      (p) => p.id === order.productId && p.active && p.inStock && p.stock > 0
+    );
+    if (!prod) {
+      showToast(`"${order.productName}" is currently unavailable.`);
+      return false;
+    }
+    addToCart(prod, order.qty);
+    return true;
+  };
+
+  // Category CRUD
+  const addCategory = (cat: Omit<CategoryItem, "id">) => {
+    const id = cat.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `cat-${Date.now()}`;
+    setState((prev) => ({
+      ...prev,
+      categories: [...prev.categories, { ...cat, id }],
+    }));
+    showToast(`Category "${cat.name}" created`);
+  };
+
+  const updateCategory = (id: string, patch: Partial<CategoryItem>) => {
+    setState((prev) => ({
+      ...prev,
+      categories: prev.categories.map((c) => (c.id === id ? { ...c, ...patch } : c)),
+    }));
+    showToast("Category updated");
+  };
+
+  const deleteCategory = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      categories: prev.categories.filter((c) => c.id !== id),
+      subcategories: prev.subcategories.filter((s) => s.categoryId !== id),
+    }));
+    showToast("Category deleted");
+  };
+
+  // Subcategory CRUD
+  const addSubcategory = (sub: Omit<SubcategoryItem, "id">) => {
+    const id = `${sub.categoryId}-${sub.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`;
+    setState((prev) => ({
+      ...prev,
+      subcategories: [...prev.subcategories, { ...sub, id }],
+    }));
+    showToast(`Subcategory "${sub.name}" added`);
+  };
+
+  const updateSubcategory = (id: string, patch: Partial<SubcategoryItem>) => {
+    setState((prev) => ({
+      ...prev,
+      subcategories: prev.subcategories.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    }));
+    showToast("Subcategory updated");
+  };
+
+  const deleteSubcategory = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      subcategories: prev.subcategories.filter((s) => s.id !== id),
+    }));
+    showToast("Subcategory deleted");
+  };
+
+  // Product CRUD
+  const addProduct = (prod: Omit<Product, "id">) => {
+    const id = `${prod.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${Date.now().toString().slice(-4)}`;
+    setState((prev) => ({
+      ...prev,
+      products: [{ ...prod, id }, ...prev.products],
+    }));
+    showToast(`Product "${prod.name}" added`);
+  };
+
+  const updateProduct = (id: string, patch: Partial<Product>) => {
+    setState((prev) => ({
+      ...prev,
+      products: prev.products.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    }));
+    showToast("Product updated");
+  };
+
+  const deleteProduct = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      products: prev.products.filter((p) => p.id !== id),
+    }));
+    showToast("Product deleted");
+  };
+
+  // Address CRUD
+  const addAddress = (addr: Omit<AddressItem, "id">) => {
+    const created: AddressItem = { ...addr, id: `addr-${Date.now()}` };
+    setState((prev) => ({
+      ...prev,
+      addresses: [
+        created,
+        ...(addr.isDefault
+          ? prev.addresses.map((a) => ({ ...a, isDefault: false }))
+          : prev.addresses),
+      ],
+    }));
+    showToast("Address saved!");
+    return created;
+  };
+
+  const updateAddress = (id: string, patch: Partial<AddressItem>) => {
+    setState((prev) => ({
+      ...prev,
+      addresses: prev.addresses.map((a) => {
+        if (a.id === id) return { ...a, ...patch };
+        if (patch.isDefault) return { ...a, isDefault: false };
+        return a;
+      }),
+    }));
+    showToast("Address updated!");
+  };
+
+  const deleteAddress = (id: string) => {
+    setState((prev) => {
+      const remaining = prev.addresses.filter((a) => a.id !== id);
+      if (remaining.length > 0 && !remaining.some((a) => a.isDefault)) {
+        remaining[0] = { ...remaining[0], isDefault: true };
+      }
+      return { ...prev, addresses: remaining };
+    });
+    showToast("Address removed");
+  };
+
+  const setDefaultAddress = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      addresses: prev.addresses.map((a) => ({ ...a, isDefault: a.id === id })),
+    }));
+    showToast("Default delivery address updated");
+  };
+
+  // Tickets
+  const createTicket: StoreContextValue["createTicket"] = (ticket) => {
+    const created: SupportTicket = {
+      ...ticket,
+      id: `TKT-${Math.floor(2100 + Math.random() * 900)}`,
+      status: "Open",
+      createdAt: `25 Dec 2026 • ${nowTime()}`,
+    };
+    setState((prev) => ({
+      ...prev,
+      tickets: [created, ...prev.tickets],
+    }));
+    showToast(`Ticket ${created.id} submitted to Support`);
+    return created;
+  };
+
+  const updateTicketStatus = (id: string, status: TicketStatus, adminNote?: string) => {
+    setState((prev) => ({
+      ...prev,
+      tickets: prev.tickets.map((t) =>
+        t.id === id ? { ...t, status, ...(adminNote ? { adminNote } : {}) } : t
+      ),
+    }));
+    showToast(`Ticket ${id} marked ${status}`);
+  };
+
+  const toggleCustomerActive = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      customers: prev.customers.map((c) =>
+        c.id === id ? { ...c, active: !c.active } : c
+      ),
+    }));
+  };
+
+  // Chat
+  const sendCustomerMessage = (text: string, attachmentName?: string) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
+    if (!trimmed && !attachmentName) return;
     const msg: ChatMessage = {
       id: `cust-${Date.now()}`,
       sender: "customer",
-      text: trimmed,
+      text: trimmed || `Sent attachment: ${attachmentName}`,
+      attachmentName,
       timestamp: nowTime(),
+      readByAdmin: false,
     };
-    setChatMessages((prev) => [...prev, msg]);
-    showToast("Message sent to Turiya Admin Panel");
+    setState((prev) => ({
+      ...prev,
+      chatResolved: false,
+      chatMessages: [...prev.chatMessages, msg],
+    }));
+    showToast("Message sent to Turiya Support");
   };
 
   const sendAdminReply = (text: string) => {
@@ -114,8 +579,27 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       sender: "admin",
       text: trimmed,
       timestamp: nowTime(),
+      readByAdmin: true,
     };
-    setChatMessages((prev) => [...prev, msg]);
+    setState((prev) => ({
+      ...prev,
+      chatMessages: [
+        ...prev.chatMessages.map((m) => ({ ...m, readByAdmin: true })),
+        msg,
+      ],
+    }));
+  };
+
+  const markAdminChatRead = () => {
+    setState((prev) => ({
+      ...prev,
+      chatMessages: prev.chatMessages.map((m) => ({ ...m, readByAdmin: true })),
+    }));
+  };
+
+  const setChatResolvedStatus = (resolved: boolean) => {
+    setState((prev) => ({ ...prev, chatResolved: resolved }));
+    showToast(resolved ? "Conversation marked Resolved" : "Conversation reopened");
   };
 
   const submitInquiry = (name: string, phone: string, message: string) => {
@@ -126,89 +610,30 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       message,
       submittedAt: nowTime(),
     };
-    setInquiries((prev) => [rec, ...prev]);
+    setState((prev) => ({
+      ...prev,
+      inquiries: [rec, ...prev.inquiries],
+    }));
     showToast("Inquiry submitted to Turiya Admin Panel!");
   };
 
-  const addToCart = (product: Product, qty = 1) => {
-    setCart((prev) => {
-      const existing = prev.find((item) => item.product.id === product.id);
-      if (existing) {
-        return prev.map((item) =>
-          item.product.id === product.id
-            ? { ...item, quantity: item.quantity + qty }
-            : item
-        );
-      }
-      return [...prev, { product, quantity: qty }];
-    });
-    showToast(`Added "${product.shortName}" to Cart`);
-  };
-
-  const removeFromCart = (productId: string) => {
-    setCart((prev) => prev.filter((item) => item.product.id !== productId));
-  };
-
-  const updateCartQty = (productId: string, qty: number) => {
-    if (qty <= 0) {
-      removeFromCart(productId);
-      return;
-    }
-    setCart((prev) =>
-      prev.map((item) =>
-        item.product.id === productId ? { ...item, quantity: qty } : item
-      )
-    );
-  };
-
-  const clearCart = () => setCart([]);
-
-  const toggleWishlist = (productId: string) => {
-    setWishlist((prev) => {
-      const exists = prev.includes(productId);
-      showToast(exists ? "Removed from Wishlist" : "Saved to Wishlist");
-      return exists ? prev.filter((id) => id !== productId) : [...prev, productId];
-    });
-  };
-
-  const placeOrder = (items: CartItem[]) => {
-    const newId = `#TY${Math.floor(12600 + Math.random() * 900)}`;
-    const today = "24 Dec 2026";
-    const created: OrderItem[] = items.map((item, idx) => ({
-      id: idx === 0 ? newId : `${newId}-${idx + 1}`,
-      productId: item.product.id,
-      productName: item.product.name,
-      image: item.product.image,
-      qty: item.quantity,
-      price: item.product.price * item.quantity,
-      placedOn: today,
-      status: "Processing",
-      category: item.product.category,
-    }));
-    setOrders((prev) => [...created, ...prev]);
-    showToast(`Order ${newId} placed successfully!`);
-    return newId;
-  };
-
-  const cancelOrder = (orderId: string) => {
-    setOrders((prev) =>
-      prev.map((o) => (o.id === orderId ? { ...o, status: "Returns" } : o))
-    );
-    showToast(`Order ${orderId} cancelled`);
-  };
-
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-  const cartTotal = cart.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
-    0
-  );
+  const unreadAdminCount = state.chatMessages.filter(
+    (m) => m.sender === "customer" && !m.readByAdmin
+  ).length;
 
   return (
     <StoreContext.Provider
       value={{
+        categories: state.categories,
+        subcategories: state.subcategories,
+        products: state.products,
+        orders: state.orders,
+        addresses: state.addresses,
+        defaultAddress,
+        tickets: state.tickets,
+        customers: state.customers,
         cart,
-        wishlist,
-        orders,
+        wishlist: state.wishlist,
         searchQuery,
         setSearchQuery,
         addToCart,
@@ -218,18 +643,40 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         toggleWishlist,
         placeOrder,
         cancelOrder,
+        updateOrderStatus,
+        reorderOrder,
+        addCategory,
+        updateCategory,
+        deleteCategory,
+        addSubcategory,
+        updateSubcategory,
+        deleteSubcategory,
+        addProduct,
+        updateProduct,
+        deleteProduct,
+        addAddress,
+        updateAddress,
+        deleteAddress,
+        setDefaultAddress,
+        createTicket,
+        updateTicketStatus,
+        toggleCustomerActive,
+        isChatOpen,
+        openChat,
+        closeChat,
+        chatMessages: state.chatMessages,
+        chatResolved: state.chatResolved,
+        unreadAdminCount,
+        sendCustomerMessage,
+        sendAdminReply,
+        markAdminChatRead,
+        setChatResolvedStatus,
+        inquiries: state.inquiries,
+        submitInquiry,
         toastMessage,
         showToast,
         cartCount,
         cartTotal,
-        isChatOpen,
-        openChat,
-        closeChat,
-        chatMessages,
-        sendCustomerMessage,
-        sendAdminReply,
-        inquiries,
-        submitInquiry,
       }}
     >
       {children}

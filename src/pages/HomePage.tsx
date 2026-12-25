@@ -12,18 +12,27 @@ import {
   Star,
 } from "lucide-react";
 import {
-  CATEGORIES,
   CUSTOMER_REVIEWS,
   FAQS,
   HERO_SLIDES,
-  PRODUCTS,
 } from "../data/turiyaData";
 import { useStore } from "../context/StoreContext";
 import { RevealOnScroll } from "../components/RevealOnScroll";
 
 export function HomePage() {
-  const { addToCart, setSearchQuery, showToast, openChat, submitInquiry } =
-    useStore();
+  const {
+    categories,
+    products,
+    addToCart,
+    setSearchQuery,
+    showToast,
+    openChat,
+    submitInquiry,
+  } = useStore();
+  const activeCategories = [...categories]
+    .filter((c) => c.active)
+    .sort((a, b) => a.sortOrder - b.sortOrder);
+  const featuredProducts = products.filter((p) => p.active && p.featured);
   const navigate = useNavigate();
 
   const [activeSlide, setActiveSlide] = useState(0);
@@ -176,7 +185,7 @@ export function HomePage() {
       {/* 3. Three Quick Category Cards (matching image.png) */}
       <section className="mx-auto max-w-7xl px-3.5 pt-4 sm:px-6">
         <div className="grid grid-cols-3 gap-2.5 sm:gap-5">
-          {CATEGORIES.map((cat, idx) => (
+          {activeCategories.map((cat, idx) => (
             <RevealOnScroll key={cat.id} delayMs={idx * 90} variant="scale">
               <Link
                 to={`/shop?cat=${cat.id}`}
@@ -217,7 +226,7 @@ export function HomePage() {
 
         {/* Product Grid */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5 lg:grid-cols-3">
-          {PRODUCTS.map((product, idx) => (
+          {featuredProducts.map((product, idx) => (
             <RevealOnScroll
               key={product.id}
               delayMs={(idx % 3) * 110}

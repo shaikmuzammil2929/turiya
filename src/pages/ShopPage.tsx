@@ -10,40 +10,79 @@ import {
   SlidersHorizontal,
   Star,
 } from "lucide-react";
-import { CATEGORIES, CategoryId, PRODUCTS } from "../data/turiyaData";
 import { useStore } from "../context/StoreContext";
 import { RevealOnScroll } from "../components/RevealOnScroll";
 
 export function ShopPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialCat = (searchParams.get("cat") as CategoryId | "all") || "all";
+  const initialCat = searchParams.get("cat") || "all";
+  const initialSub = searchParams.get("sub") || "all";
   const initialQ = searchParams.get("q") || "";
 
-  const [selectedCat, setSelectedCat] = useState<CategoryId | "all">(initialCat);
+  const [selectedCat, setSelectedCat] = useState<string>(initialCat);
+  const [selectedSub, setSelectedSub] = useState<string>(initialSub);
   const [query, setQuery] = useState(initialQ);
-  const [sortBy, setSortBy] = useState<"featured" | "price-asc" | "price-desc" | "rating">("featured");
+  const [sortBy, setSortBy] = useState<
+    "featured" | "price-asc" | "price-desc" | "rating"
+  >("featured");
   const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
 
-  const { addToCart, toggleWishlist, wishlist, showToast } = useStore();
+  const {
+    categories,
+    subcategories,
+    products,
+    addToCart,
+    toggleWishlist,
+    wishlist,
+    showToast,
+  } = useStore();
 
-  const handleSelectCat = (cat: CategoryId | "all") => {
+  const activeCategories = useMemo(
+    () =>
+      [...categories]
+        .filter((c) => c.active)
+        .sort((a, b) => a.sortOrder - b.sortOrder),
+    [categories]
+  );
+
+  const visibleSubcategories = useMemo(() => {
+    if (selectedCat === "all") return [];
+    return subcategories
+      .filter((s) => s.categoryId === selectedCat && s.active)
+      .sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [subcategories, selectedCat]);
+
+  const handleSelectCat = (cat: string) => {
     setSelectedCat(cat);
+    setSelectedSub("all");
     const next = new URLSearchParams(searchParams);
     if (cat === "all") next.delete("cat");
     else next.set("cat", cat);
+    next.delete("sub");
+    setSearchParams(next, { replace: true });
+  };
+
+  const handleSelectSub = (sub: string) => {
+    setSelectedSub(sub);
+    const next = new URLSearchParams(searchParams);
+    if (sub === "all") next.delete("sub");
+    else next.set("sub", sub);
     setSearchParams(next, { replace: true });
   };
 
   const filteredProducts = useMemo(() => {
-    let list = PRODUCTS.filter((p) => {
+    let list = products.filter((p) => {
+      if (!p.active) return false;
       const matchCat = selectedCat === "all" || p.category === selectedCat;
+      const matchSub = selectedSub === "all" || p.subcategory === selectedSub;
       const q = query.trim().toLowerCase();
       const matchQuery =
         !q ||
         p.name.toLowerCase().includes(q) ||
         p.subtitle.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q);
-      return matchCat && matchQuery;
+        p.category.toLowerCase().includes(q) ||
+        p.subcategory.toLowerCase().includes(q);
+      return matchCat && matchSub && matchQuery;
     });
 
     if (sortBy === "price-asc") {
@@ -54,7 +93,11 @@ export function ShopPage() {
       list = [...list].sort((a, b) => b.rating - a.rating);
     }
     return list;
-  }, [selectedCat, query, sortBy]);
+  }, [products, selectedCat, selectedSub, query, sortBy]);
+
+  const activeSubName = visibleSubcategories.find(
+    (s) => s.id === selectedSub
+  )?.name;
 
   return (
     <div className="min-h-screen bg-[#0c0703] px-3.5 py-4 text-[#faf6ed] sm:px-6 sm:py-6">
@@ -66,7 +109,7 @@ export function ShopPage() {
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search for groceries, wooden toys, clothing..."
+            placeholder="Search for groceries, wooden toys, kids, women, men..."
             className="w-full bg-transparent text-sm font-medium text-[#1c1308] placeholder-[#6e5c42] focus:outline-none"
           />
           <button
@@ -83,11 +126,11 @@ export function ShopPage() {
         <div className="mt-4 flex items-center justify-center gap-2.5">
           <ShoppingCart className="h-6 w-6 text-[#f3c861]" />
           <h1 className="font-serif-luxury text-2xl font-bold text-[#f9e28c] sm:text-3xl">
-            Shop Now
+            {activeSubName ? `${activeSubName} Collection` : "Shop Now"}
           </h1>
         </div>
 
-        {/* Category Filter Pills (matching image copy 2.png & image copy 17.png) */}
+        {/* Category Filter Pills */}
         <div className="no-scrollbar mt-4 flex items-center gap-2.5 overflow-x-auto pb-1">
           <button
             type="button"
@@ -100,7 +143,7 @@ export function ShopPage() {
           >
             All
           </button>
-          {CATEGORIES.map((cat) => (
+          {activeCategories.map((cat) => (
             <button
               key={cat.id}
               type="button"
@@ -116,14 +159,43 @@ export function ShopPage() {
           ))}
         </div>
 
+        {/* Subcategory Filter Pills (Dedicated Listing per Subcategory) */}
+        {visibleSubcategories.length > 0 && (
+          <div className="no-scrollbar mt-2.5 flex items-center gap-2 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => handleSelectSub("all")}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                selectedSub === "all"
+                  ? "bg-[#faf6ed] text-[#1a1005]"
+                  : "border border-[#e6b34c]/30 bg-[#140c05] text-[#e9dcc4]"
+              }`}
+            >
+              All {activeCategories.find((c) => c.id === selectedCat)?.name}
+            </button>
+            {visibleSubcategories.map((sub) => (
+              <button
+                key={sub.id}
+                type="button"
+                onClick={() => handleSelectSub(sub.id)}
+                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                  selectedSub === sub.id
+                    ? "bg-[#faf6ed] text-[#1a1005] shadow"
+                    : "border border-[#e6b34c]/30 bg-[#140c05] text-[#e9dcc4] hover:border-[#e6b34c]"
+                }`}
+              >
+                {sub.name}
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Sort By / Filter / Grid-List Toggle */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <select
               value={sortBy}
-              onChange={(e) =>
-                setSortBy(e.target.value as typeof sortBy)
-              }
+              onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
               aria-label="Sort products"
               className="rounded-full border border-[#e6b34c]/50 bg-[#faf6ed] px-4 py-1.5 text-xs font-bold text-[#1a1005] focus:outline-none sm:text-sm"
             >
@@ -135,13 +207,14 @@ export function ShopPage() {
 
             <button
               type="button"
-              onClick={() =>
-                handleSelectCat(selectedCat === "all" ? "wooden" : "all")
-              }
+              onClick={() => {
+                setQuery("");
+                handleSelectCat("all");
+              }}
               className="inline-flex items-center gap-1.5 rounded-full border border-[#e6b34c]/50 bg-[#faf6ed] px-4 py-1.5 text-xs font-bold text-[#1a1005] sm:text-sm"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
-              Filter
+              Reset ({filteredProducts.length})
             </button>
           </div>
 
@@ -177,7 +250,7 @@ export function ShopPage() {
         {filteredProducts.length === 0 ? (
           <div className="mt-10 rounded-2xl border border-[#e6b34c]/30 bg-[#160e06] p-10 text-center">
             <p className="font-serif-luxury text-xl text-[#f3c861]">
-              No products matched your search
+              No products matched your selection
             </p>
             <button
               type="button"
@@ -203,7 +276,7 @@ export function ShopPage() {
               return (
                 <RevealOnScroll
                   key={product.id}
-                  delayMs={(idx % 3) * 100}
+                  delayMs={(idx % 3) * 80}
                   variant="scale"
                 >
                   <div
@@ -213,77 +286,83 @@ export function ShopPage() {
                         : "flex h-full flex-col justify-between"
                     }`}
                   >
-                  <Link
-                    to={`/product/${product.id}`}
-                    className={`relative block overflow-hidden rounded-xl bg-white ${
-                      viewMode === "list"
-                        ? "h-28 w-28 shrink-0 sm:h-36 sm:w-36"
-                        : "aspect-[4/3] w-full"
-                    }`}
-                  >
-                    {product.discountBadge && (
-                      <span className="absolute top-2 left-2 z-10 rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
-                        {product.discountBadge}
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        toggleWishlist(product.id);
-                      }}
-                      aria-label="Toggle wishlist"
-                      className="absolute top-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#1a1005] shadow"
+                    <Link
+                      to={`/product/${product.id}`}
+                      className={`relative block overflow-hidden rounded-xl bg-white ${
+                        viewMode === "list"
+                          ? "h-28 w-28 shrink-0 sm:h-36 sm:w-36"
+                          : "aspect-[4/3] w-full"
+                      }`}
                     >
-                      <Heart
-                        className={`h-4 w-4 ${
-                          liked ? "fill-red-600 text-red-600" : ""
-                        }`}
-                      />
-                    </button>
-                    <img
-                      src={product.image}
-                      alt={product.name}
-                      className="h-full w-full object-contain p-1.5"
-                    />
-                  </Link>
-
-                  <div className="flex flex-1 flex-col justify-between">
-                    <div>
-                      <Link to={`/product/${product.id}`}>
-                        <h3 className="mt-2 line-clamp-2 text-xs font-bold leading-snug text-[#1a1005] hover:text-[#9e6d1c] sm:text-base">
-                          {product.name}
-                        </h3>
-                      </Link>
-                      <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-[#3f2c12]">
-                        <Star className="h-3.5 w-3.5 fill-[#e6b34c] text-[#e6b34c]" />
-                        <span>{product.rating}</span>
-                        <span className="text-[#7d7061]">
-                          ({product.reviewsCount})
+                      {product.discountBadge && (
+                        <span className="absolute top-2 left-2 z-10 rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                          {product.discountBadge}
                         </span>
-                      </div>
-                    </div>
-
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-base font-extrabold text-[#b84a14] sm:text-lg">
-                          ₹{product.price.toLocaleString("en-IN")}
+                      )}
+                      {!product.inStock && (
+                        <span className="absolute bottom-2 left-2 z-10 rounded-full bg-rose-700 px-2 py-0.5 text-[10px] font-bold text-white">
+                          Out of Stock
                         </span>
-                        <span className="text-xs text-[#7d7061] line-through">
-                          ₹{product.mrp.toLocaleString("en-IN")}
-                        </span>
-                      </div>
-
+                      )}
                       <button
                         type="button"
-                        onClick={() => addToCart(product, 1)}
-                        className="gold-pill-gradient inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold text-[#1a1005] shadow transition active:scale-95 sm:px-4 sm:py-2 sm:text-xs"
+                        onClick={(e) => {
+                          e.preventDefault();
+                          toggleWishlist(product.id);
+                        }}
+                        aria-label="Toggle wishlist"
+                        className="absolute top-2 right-2 z-10 flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[#1a1005] shadow"
                       >
-                        <ShoppingCart className="h-3.5 w-3.5 stroke-[2.3]" />
-                        Add to Cart
+                        <Heart
+                          className={`h-4 w-4 ${
+                            liked ? "fill-red-600 text-red-600" : ""
+                          }`}
+                        />
                       </button>
+                      <img
+                        src={product.image}
+                        alt={product.name}
+                        className="h-full w-full object-contain p-1.5"
+                      />
+                    </Link>
+
+                    <div className="flex flex-1 flex-col justify-between">
+                      <div>
+                        <Link to={`/product/${product.id}`}>
+                          <h3 className="mt-2 line-clamp-2 text-xs font-bold leading-snug text-[#1a1005] hover:text-[#9e6d1c] sm:text-base">
+                            {product.name}
+                          </h3>
+                        </Link>
+                        <div className="mt-1 flex items-center gap-1 text-xs font-semibold text-[#3f2c12]">
+                          <Star className="h-3.5 w-3.5 fill-[#e6b34c] text-[#e6b34c]" />
+                          <span>{product.rating}</span>
+                          <span className="text-[#7d7061]">
+                            ({product.reviewsCount})
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-baseline gap-1.5">
+                          <span className="text-base font-extrabold text-[#b84a14] sm:text-lg">
+                            ₹{product.price.toLocaleString("en-IN")}
+                          </span>
+                          <span className="text-xs text-[#7d7061] line-through">
+                            ₹{product.mrp.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+
+                        <button
+                          type="button"
+                          disabled={!product.inStock}
+                          onClick={() => addToCart(product, 1)}
+                          className="gold-pill-gradient inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-bold text-[#1a1005] shadow transition active:scale-95 disabled:opacity-50 sm:px-4 sm:py-2 sm:text-xs"
+                        >
+                          <ShoppingCart className="h-3.5 w-3.5 stroke-[2.3]" />
+                          Add to Cart
+                        </button>
+                      </div>
                     </div>
-                  </div>
                   </div>
                 </RevealOnScroll>
               );

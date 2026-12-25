@@ -19,7 +19,7 @@ import {
 import { useStore } from "../context/StoreContext";
 
 export function AccountPage() {
-  const { orders, wishlist, showToast, openChat } = useStore();
+  const { orders, wishlist, showToast } = useStore();
 
   const menuItems = [
     {
@@ -32,7 +32,7 @@ export function AccountPage() {
       icon: MapPin,
       title: "Saved Addresses",
       subtitle: "Manage your delivery addresses",
-      action: () => showToast("Default address: Jubilee Hills, Hyderabad"),
+      to: "/addresses",
     },
     {
       icon: CreditCard,
@@ -61,8 +61,8 @@ export function AccountPage() {
     {
       icon: Headphones,
       title: "Help & Support",
-      subtitle: "Chat live with our support team",
-      action: openChat,
+      subtitle: "Raise tickets, cancel orders or live chat",
+      to: "/support",
     },
   ];
 

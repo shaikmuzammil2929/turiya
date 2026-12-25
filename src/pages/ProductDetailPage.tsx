@@ -18,15 +18,14 @@ import {
   Truck,
   Zap,
 } from "lucide-react";
-import { PRODUCTS } from "../data/turiyaData";
 import { useStore } from "../context/StoreContext";
 
 export function ProductDetailPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { addToCart, toggleWishlist, wishlist, showToast } = useStore();
+  const { products, addToCart, toggleWishlist, wishlist, showToast } = useStore();
 
-  const product = PRODUCTS.find((p) => p.id === id) || PRODUCTS[0];
+  const product = products.find((p) => p.id === id) || products[0];
   const gallery = product.gallery.length ? product.gallery : [product.image];
 
   const [activeImg, setActiveImg] = useState(0);

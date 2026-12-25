@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import {
   CheckCircle2,
   ChevronRight,
@@ -11,19 +11,28 @@ import {
   Truck,
   XCircle,
 } from "lucide-react";
-import { PRODUCTS } from "../data/turiyaData";
 import { useStore } from "../context/StoreContext";
 
-type StatusFilter = "All" | "Processing" | "Shipped" | "Delivered" | "Returns";
+type StatusFilter = "All" | "Processing" | "Shipped" | "Delivered" | "Cancelled";
 
 export function OrdersPage() {
-  const { orders, addToCart, cancelOrder, showToast, openChat } = useStore();
+  const navigate = useNavigate();
+  const { orders, reorderOrder, cancelOrder, showToast } = useStore();
   const [filter, setFilter] = useState<StatusFilter>("All");
   const [query, setQuery] = useState("");
 
   const filtered = useMemo(() => {
     return orders.filter((o) => {
-      const matchStatus = filter === "All" || o.status === filter;
+      const matchStatus =
+        filter === "All" ||
+        (filter === "Processing"
+          ? o.status === "Pending" ||
+            o.status === "Confirmed" ||
+            o.status === "Processing" ||
+            o.status === "Packed"
+          : filter === "Shipped"
+          ? o.status === "Shipped" || o.status === "Out for Delivery"
+          : o.status === filter);
       const q = query.trim().toLowerCase();
       const matchQ =
         !q ||
@@ -42,23 +51,23 @@ export function OrdersPage() {
         </span>
       );
     }
-    if (status === "Shipped") {
+    if (status === "Shipped" || status === "Out for Delivery") {
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-sky-100 px-3 py-1 text-xs font-bold text-sky-800">
-          <Truck className="h-3.5 w-3.5" /> Shipped
+          <Truck className="h-3.5 w-3.5" /> {status}
         </span>
       );
     }
-    if (status === "Processing") {
+    if (status === "Cancelled") {
       return (
-        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
-          <RefreshCw className="h-3.5 w-3.5" /> Processing
+        <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">
+          <XCircle className="h-3.5 w-3.5" /> Cancelled
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 text-xs font-bold text-rose-800">
-        <XCircle className="h-3.5 w-3.5" /> Returned
+      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-800">
+        <RefreshCw className="h-3.5 w-3.5" /> {status}
       </span>
     );
   };
@@ -94,7 +103,7 @@ export function OrdersPage() {
               { label: "Processing", value: "Processing" },
               { label: "Shipped", value: "Shipped" },
               { label: "Delivered", value: "Delivered" },
-              { label: "Returns", value: "Returns" },
+              { label: "Cancelled", value: "Cancelled" },
             ] as const
           ).map((tab) => (
             <button
@@ -122,7 +131,6 @@ export function OrdersPage() {
             </div>
           ) : (
             filtered.map((order) => {
-              const prod = PRODUCTS.find((p) => p.id === order.productId);
               return (
                 <div
                   key={order.id}
@@ -157,7 +165,7 @@ export function OrdersPage() {
                           {order.productName}
                         </Link>
                         <p className="mt-0.5 text-xs text-[#6e5c42]">
-                          Qty: {order.qty}
+                          Qty: {order.qty} • {order.deliveryAddress}
                         </p>
                         <p className="mt-1 text-lg font-extrabold text-[#b84a14]">
                           ₹{order.price.toLocaleString("en-IN")}
@@ -168,22 +176,25 @@ export function OrdersPage() {
                     <div className="flex flex-row items-center justify-between gap-2 sm:flex-col sm:items-end">
                       {statusBadge(order.status)}
 
-                      {order.status === "Delivered" && prod && (
+                      {order.status === "Delivered" && (
                         <button
                           type="button"
-                          onClick={() => addToCart(prod, 1)}
+                          onClick={() => {
+                            if (reorderOrder(order)) navigate("/cart");
+                          }}
                           className="inline-flex items-center gap-1.5 rounded-full border border-[#b88224] bg-white px-4 py-1.5 text-xs font-bold text-[#1a1005] shadow-xs transition hover:bg-[#faf6ed]"
                         >
-                          <RefreshCw className="h-3.5 w-3.5" /> Buy Again
+                          <RefreshCw className="h-3.5 w-3.5" /> Reorder
                         </button>
                       )}
 
-                      {order.status === "Shipped" && (
+                      {(order.status === "Shipped" ||
+                        order.status === "Out for Delivery") && (
                         <button
                           type="button"
                           onClick={() =>
                             showToast(
-                              `Order ${order.id} is in transit — arriving tomorrow!`
+                              `Order ${order.id} is ${order.status} — arriving soon!`
                             )
                           }
                           className="inline-flex items-center gap-1.5 rounded-full border border-[#b88224] bg-white px-4 py-1.5 text-xs font-bold text-[#1a1005] shadow-xs transition hover:bg-[#faf6ed]"
@@ -192,7 +203,10 @@ export function OrdersPage() {
                         </button>
                       )}
 
-                      {order.status === "Processing" && (
+                      {(order.status === "Pending" ||
+                        order.status === "Confirmed" ||
+                        order.status === "Processing" ||
+                        order.status === "Packed") && (
                         <button
                           type="button"
                           onClick={() => cancelOrder(order.id)}
@@ -225,13 +239,12 @@ export function OrdersPage() {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={openChat}
+          <Link
+            to="/support"
             className="inline-flex items-center gap-1 rounded-full bg-[#1a1005] px-4 py-2 text-xs font-bold text-[#f9e28c] shadow transition hover:bg-[#321e0a]"
           >
-            Chat Now <ChevronRight className="h-4 w-4" />
-          </button>
+            Support Center <ChevronRight className="h-4 w-4" />
+          </Link>
         </div>
       </div>
     </div>
