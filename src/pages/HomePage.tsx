@@ -17,14 +17,13 @@ import {
   FAQS,
   HERO_SLIDES,
   PRODUCTS,
-  WHATSAPP_DISPLAY,
-  WHATSAPP_NUMBER,
 } from "../data/turiyaData";
 import { useStore } from "../context/StoreContext";
 import { RevealOnScroll } from "../components/RevealOnScroll";
 
 export function HomePage() {
-  const { addToCart, setSearchQuery, showToast } = useStore();
+  const { addToCart, setSearchQuery, showToast, openChat, submitInquiry } =
+    useStore();
   const navigate = useNavigate();
 
   const [activeSlide, setActiveSlide] = useState(0);
@@ -51,7 +50,11 @@ export function HomePage() {
       showToast("Please enter your name and phone number.");
       return;
     }
-    showToast("Thank you! Our Turiya team will contact you shortly.");
+    submitInquiry(
+      inquiry.name.trim(),
+      inquiry.phone.trim(),
+      inquiry.message.trim() || "General inquiry"
+    );
     setInquiry({ name: "", phone: "", message: "" });
   };
 
@@ -74,7 +77,7 @@ export function HomePage() {
               <img
                 src={s.image}
                 alt={s.title.replace("\n", " ")}
-                className="h-[114%] w-full -translate-y-[12%] object-cover object-right sm:object-center"
+                className="h-full w-full object-cover object-right sm:object-center"
               />
               {/* Clarity scrim on left for mobile & desktop readability */}
               <div className="absolute inset-0 bg-gradient-to-r from-[#0a0502]/92 via-[#0a0502]/55 to-transparent sm:via-[#0a0502]/40" />
@@ -507,14 +510,13 @@ export function HomePage() {
               Have questions about bulk gifting, orders, or delivery?
             </p>
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}`}
-                target="_blank"
-                rel="noopener noreferrer"
+              <button
+                type="button"
+                onClick={openChat}
                 className="gold-pill-gradient inline-flex items-center gap-2 rounded-full px-6 py-3 text-xs font-bold uppercase tracking-wider text-[#1a1005] shadow-lg transition active:scale-95"
               >
-                WhatsApp {WHATSAPP_DISPLAY} <ArrowRight className="h-4 w-4" />
-              </a>
+                Chat Now <ArrowRight className="h-4 w-4" />
+              </button>
             </div>
           </div>
 

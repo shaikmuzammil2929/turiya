@@ -1,12 +1,10 @@
 import { Link } from "react-router-dom";
-import { Mail, MapPin, MessageCircle, Phone } from "lucide-react";
-import {
-  SUPPORT_EMAIL,
-  WHATSAPP_DISPLAY,
-  WHATSAPP_NUMBER,
-} from "../data/turiyaData";
+import { Mail, MapPin, MessageSquare, Phone } from "lucide-react";
+import { useStore } from "../context/StoreContext";
+import { SUPPORT_EMAIL, WHATSAPP_DISPLAY } from "../data/turiyaData";
 
 export function Footer() {
+  const { openChat } = useStore();
   return (
     <footer className="border-t border-[#e6b34c]/25 bg-[#090502] pb-28 pt-12 text-[#d9ccb4] lg:pb-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -29,15 +27,14 @@ export function Footer() {
               and rural growers to your home.
             </p>
             <div className="mt-4 flex items-center gap-3">
-              <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="WhatsApp"
-                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e6b34c]/30 bg-[#170f07] text-[#25D366] transition hover:border-[#e6b34c] hover:scale-105"
+              <button
+                type="button"
+                onClick={openChat}
+                aria-label="Live Support Chat"
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-[#e6b34c]/30 bg-[#170f07] text-[#f3c861] transition hover:border-[#e6b34c] hover:scale-105"
               >
-                <MessageCircle className="h-5 w-5" />
-              </a>
+                <MessageSquare className="h-5 w-5" />
+              </button>
               <a
                 href="https://instagram.com"
                 target="_blank"
@@ -165,12 +162,7 @@ export function Footer() {
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-[#e6b34c]" />
-                <a
-                  href={`tel:+${WHATSAPP_NUMBER}`}
-                  className="transition hover:text-[#f3c861]"
-                >
-                  {WHATSAPP_DISPLAY}
-                </a>
+                <span>{WHATSAPP_DISPLAY}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="h-4 w-4 shrink-0 text-[#e6b34c]" />
@@ -182,15 +174,14 @@ export function Footer() {
                 </a>
               </li>
               <li className="flex items-center gap-2.5">
-                <MessageCircle className="h-4 w-4 shrink-0 text-[#25D366]" />
-                <a
-                  href={`https://wa.me/${WHATSAPP_NUMBER}?text=Hi%20Turiya!%20I%20would%20like%20to%20know%20more%20about%20your%20products.`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="font-medium text-[#25D366] transition hover:underline"
+                <MessageSquare className="h-4 w-4 shrink-0 text-[#e6b34c]" />
+                <button
+                  type="button"
+                  onClick={openChat}
+                  className="font-semibold text-[#f3c861] transition hover:underline"
                 >
-                  Chat with us on WhatsApp
-                </a>
+                  Chat Now
+                </button>
               </li>
             </ul>
           </div>

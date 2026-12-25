@@ -11,13 +11,13 @@ import {
   Truck,
   XCircle,
 } from "lucide-react";
-import { PRODUCTS, WHATSAPP_NUMBER } from "../data/turiyaData";
+import { PRODUCTS } from "../data/turiyaData";
 import { useStore } from "../context/StoreContext";
 
 type StatusFilter = "All" | "Processing" | "Shipped" | "Delivered" | "Returns";
 
 export function OrdersPage() {
-  const { orders, addToCart, cancelOrder, showToast } = useStore();
+  const { orders, addToCart, cancelOrder, showToast, openChat } = useStore();
   const [filter, setFilter] = useState<StatusFilter>("All");
   const [query, setQuery] = useState("");
 
@@ -225,14 +225,13 @@ export function OrdersPage() {
             </div>
           </div>
 
-          <a
-            href={`https://wa.me/${WHATSAPP_NUMBER}?text=Hi%20Turiya%20Support,%20I%20need%20help%20with%20my%20order.`}
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={openChat}
             className="inline-flex items-center gap-1 rounded-full bg-[#1a1005] px-4 py-2 text-xs font-bold text-[#f9e28c] shadow transition hover:bg-[#321e0a]"
           >
-            Contact Support <ChevronRight className="h-4 w-4" />
-          </a>
+            Chat Now <ChevronRight className="h-4 w-4" />
+          </button>
         </div>
       </div>
     </div>

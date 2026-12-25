@@ -17,10 +17,9 @@ import {
   User,
 } from "lucide-react";
 import { useStore } from "../context/StoreContext";
-import { WHATSAPP_NUMBER } from "../data/turiyaData";
 
 export function AccountPage() {
-  const { orders, wishlist, showToast } = useStore();
+  const { orders, wishlist, showToast, openChat } = useStore();
 
   const menuItems = [
     {
@@ -62,8 +61,8 @@ export function AccountPage() {
     {
       icon: Headphones,
       title: "Help & Support",
-      subtitle: "Get help, track issues or raise a request",
-      href: `https://wa.me/${WHATSAPP_NUMBER}`,
+      subtitle: "Chat live with our support team",
+      action: openChat,
     },
   ];
 
@@ -170,19 +169,6 @@ export function AccountPage() {
                 <Link key={item.title} to={item.to} className="block">
                   {inner}
                 </Link>
-              );
-            }
-            if (item.href) {
-              return (
-                <a
-                  key={item.title}
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="block"
-                >
-                  {inner}
-                </a>
               );
             }
             return (

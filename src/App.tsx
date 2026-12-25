@@ -10,7 +10,7 @@ import { TuriyaSplashWeb } from "./components/TuriyaSplashWeb";
 import { TuriyaHeader } from "./components/TuriyaHeader";
 import { TuriyaFooter } from "./components/TuriyaFooter";
 import { Footer } from "./components/Footer";
-import { WhatsAppFab } from "./components/WhatsAppFab";
+import { SupportChatModal } from "./components/SupportChatModal";
 import { HomePage } from "./pages/HomePage";
 import { CategoriesPage } from "./pages/CategoriesPage";
 import { ShopPage } from "./pages/ShopPage";
@@ -21,6 +21,7 @@ import { CartPage } from "./pages/CartPage";
 import { CheckoutPage } from "./pages/CheckoutPage";
 import { StoryPage } from "./pages/StoryPage";
 import { PolicyPage } from "./pages/PolicyPage";
+import { AdminPage } from "./pages/AdminPage";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -70,12 +71,13 @@ function AppShell() {
           <Route path="/checkout" element={<CheckoutPage />} />
           <Route path="/story" element={<StoryPage />} />
           <Route path="/policy/:type" element={<PolicyPage />} />
+          <Route path="/admin" element={<AdminPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </main>
 
       <Footer />
-      <WhatsAppFab />
+      <SupportChatModal />
       <TuriyaFooter />
     </div>
   );

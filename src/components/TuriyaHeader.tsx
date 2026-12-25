@@ -3,9 +3,8 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
-import { ArrowLeft, Bell, Menu, Search, ShoppingCart, X } from "lucide-react";
+import { ArrowLeft, Bell, Menu, MessageSquare, Search, ShoppingCart, X } from "lucide-react";
 import { useStore } from "../context/StoreContext";
-import { WHATSAPP_DISPLAY, WHATSAPP_NUMBER } from "../data/turiyaData";
 
 interface TuriyaHeaderProps {
   showBack?: boolean;
@@ -14,9 +13,8 @@ interface TuriyaHeaderProps {
 
 export function TuriyaHeader({
   showBack = false,
-  showTagline = false,
 }: TuriyaHeaderProps) {
-  const { cartCount, showToast } = useStore();
+  const { cartCount, showToast, openChat } = useStore();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -56,16 +54,16 @@ export function TuriyaHeader({
         }`}
       >
         {/* Main Header Row */}
-        <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between px-4 sm:px-6">
-          {/* Left: Hamburger Menu or Back + Desktop Nav */}
-          <div className="flex items-center gap-4">
+        <div className="mx-auto flex h-full w-full max-w-7xl items-center justify-between px-3.5 sm:px-6">
+          {/* Left: Hamburger/Back + Turiya Logo & "Crafted for Generations" */}
+          <div className="flex items-center gap-2.5 sm:gap-4">
             {showBack && !isHome ? (
               <motion.button
                 whileTap={{ scale: 0.88 }}
                 transition={{ type: "spring", stiffness: 450, damping: 20 }}
                 onClick={() => navigate(-1)}
                 aria-label="Go back"
-                className="flex h-10 w-10 items-center justify-start text-[#eac462] hover:opacity-90"
+                className="flex h-10 w-10 shrink-0 items-center justify-start text-[#eac462] hover:opacity-90"
               >
                 <ArrowLeft className="h-7 w-7" strokeWidth={1.8} />
               </motion.button>
@@ -75,13 +73,32 @@ export function TuriyaHeader({
                 transition={{ type: "spring", stiffness: 450, damping: 20 }}
                 onClick={() => setDrawerOpen(true)}
                 aria-label="Open menu"
-                className="flex h-10 w-10 items-center justify-start text-[#eac462] hover:opacity-90"
+                className="flex h-10 w-10 shrink-0 items-center justify-start text-[#eac462] hover:opacity-90"
               >
                 <Menu className="h-7 w-7" strokeWidth={1.8} />
               </motion.button>
             )}
 
-            <nav className="hidden items-center gap-5 text-sm font-medium text-[#e9dcc4] lg:flex">
+            {/* Logo beside Left + Crafted for Generations below */}
+            <motion.div
+              animate={{ scale: scrolled ? 0.92 : 1 }}
+              transition={{ type: "spring", stiffness: 300, damping: 24 }}
+              className="flex flex-col items-start justify-center"
+            >
+              <Link to="/" className="flex flex-col items-start">
+                <img
+                  src="/turiya-logo.png"
+                  alt="Turiya"
+                  className="h-10 w-auto object-contain select-none sm:h-11"
+                />
+                <span className="-mt-0.5 font-serif-luxury text-[10px] italic tracking-wide text-[#e8d5b0] sm:text-[11px]">
+                  Crafted for Generations
+                </span>
+              </Link>
+            </motion.div>
+
+            {/* Desktop Nav */}
+            <nav className="hidden items-center gap-5 pl-6 text-sm font-medium text-[#e9dcc4] lg:flex">
               {[
                 { label: "Home", to: "/" },
                 { label: "Categories", to: "/categories" },
@@ -101,26 +118,6 @@ export function TuriyaHeader({
               ))}
             </nav>
           </div>
-
-          {/* Center: Turiya Gold Logo */}
-          <motion.div
-            animate={{ scale: scrolled ? 0.9 : 1 }}
-            transition={{ type: "spring", stiffness: 300, damping: 24 }}
-            className="flex flex-1 flex-col items-center justify-center"
-          >
-            <Link to="/" className="flex flex-col items-center">
-              <img
-                src="/turiya-logo.png"
-                alt="Turiya"
-                className="h-11 w-auto object-contain select-none sm:h-13"
-              />
-              {showTagline && (
-                <span className="-mt-0.5 font-serif-luxury text-[10px] italic tracking-wide text-[#e8d5b0]">
-                  Crafted for Generations.
-                </span>
-              )}
-            </Link>
-          </motion.div>
 
           {/* Right: Search, Bell, Cart */}
           <div className="flex items-center gap-3.5 sm:gap-5">
@@ -232,6 +229,7 @@ export function TuriyaHeader({
                   { label: "My Cart", to: "/cart" },
                   { label: "Account", to: "/account" },
                   { label: "Our Heritage Story", to: "/story" },
+                  { label: "Admin Panel", to: "/admin" },
                 ].map((item) => (
                   <Link
                     key={item.to}
@@ -251,15 +249,17 @@ export function TuriyaHeader({
 
             <div className="rounded-xl border border-[#e6b34c]/25 bg-[#1b1108] p-4 text-xs text-[#d6c6aa]">
               <p className="font-semibold text-[#f3c861]">Need Assistance?</p>
-              <p className="mt-1">WhatsApp: {WHATSAPP_DISPLAY}</p>
-              <a
-                href={`https://wa.me/${WHATSAPP_NUMBER}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-2 inline-block font-semibold text-[#25D366] underline"
+              <p className="mt-1">Connect live with Turiya Support</p>
+              <button
+                type="button"
+                onClick={() => {
+                  setDrawerOpen(false);
+                  openChat();
+                }}
+                className="gold-pill-gradient mt-2.5 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-[#1a1005]"
               >
-                Chat on WhatsApp →
-              </a>
+                <MessageSquare className="h-3.5 w-3.5" /> Chat Now
+              </button>
             </div>
           </aside>
         </div>

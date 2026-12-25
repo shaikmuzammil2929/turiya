@@ -48,18 +48,15 @@ export function CategoriesPage() {
                 to={`/shop?cat=${cat.id}`}
                 className="group relative flex min-h-[190px] items-center overflow-hidden rounded-2xl border-2 border-[#e6b34c]/70 bg-white shadow-xl transition hover:-translate-y-0.5 hover:shadow-2xl sm:min-h-[250px]"
               >
-                {/* Full Background Image */}
+                {/* Full Background Image (zero white patch overlay) */}
                 <img
                   src={cat.image}
                   alt={cat.name}
                   className="absolute inset-0 h-full w-full object-cover object-right transition duration-500 group-hover:scale-105"
                 />
 
-                {/* Warm Cream Gradient Scrim for Left Text Clarity */}
-                <div className="absolute inset-0 bg-gradient-to-r from-[#fffdf7] via-[#f9eed7]/95 via-45% to-transparent sm:via-42%" />
-
                 {/* Left Text Content */}
-                <div className="relative z-10 flex w-[60%] flex-col justify-between p-4 sm:w-[48%] sm:p-8">
+                <div className="relative z-10 flex w-[54%] flex-col justify-between p-4 sm:w-[46%] sm:p-8">
                   <div>
                     <CategoryIcon id={cat.id} />
                     <h2 className="mt-2 font-serif-luxury text-xl font-bold leading-tight text-[#1c1104] sm:text-3xl">
