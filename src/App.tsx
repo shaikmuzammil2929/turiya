@@ -45,6 +45,20 @@ function ToastBanner() {
 
 function AppShell() {
   const { pathname } = useLocation();
+  const isAdmin = pathname.startsWith("/admin");
+
+  if (isAdmin) {
+    return (
+      <>
+        <ScrollToTop />
+        <ToastBanner />
+        <Routes>
+          <Route path="/admin" element={<AdminPage />} />
+        </Routes>
+      </>
+    );
+  }
+
   const isProductDetail = pathname.startsWith("/product/");
   const showBack =
     pathname === "/categories" ||
