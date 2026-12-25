@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { ArrowLeft, Bell, Menu, MessageSquare, Search, ShoppingCart, X } from "lucide-react";
@@ -30,6 +31,17 @@ export function TuriyaHeader({
     handleScroll();
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  useEffect(() => {
+    if (drawerOpen) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [drawerOpen]);
 
   return (
     <>
@@ -98,7 +110,7 @@ export function TuriyaHeader({
             </motion.div>
 
             {/* Desktop Nav */}
-            <nav className="hidden items-center gap-4 pl-6 text-sm font-medium text-[#e9dcc4] lg:flex">
+            <nav className="hidden items-center gap-4 pl-6 text-sm font-medium whitespace-nowrap text-[#e9dcc4] lg:flex">
               {[
                 { label: "Home", to: "/" },
                 { label: "Categories", to: "/categories" },
@@ -199,75 +211,82 @@ export function TuriyaHeader({
         </svg>
       </motion.header>
 
-      {/* Slide-out Navigation Drawer */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          <div
-            className="fixed inset-0 bg-black/75"
-            onClick={() => setDrawerOpen(false)}
-          />
-          <aside className="relative z-10 flex h-full w-72 flex-col justify-between border-r border-[#e6b34c]/30 bg-[#120b05] p-6 shadow-2xl">
-            <div>
-              <div className="flex items-center justify-between border-b border-[#e6b34c]/20 pb-4">
-                <img
-                  src="/turiya-logo.png"
-                  alt="Turiya"
-                  className="h-10 w-auto"
-                />
+      {/* Slide-out Navigation Drawer (Portal + Body Scroll Lock for stiff, overlap-free mobile UX) */}
+      {drawerOpen &&
+        createPortal(
+          <div className="fixed inset-0 z-[120] flex overflow-hidden overscroll-none">
+            <div
+              className="fixed inset-0 bg-black/75"
+              onClick={() => setDrawerOpen(false)}
+            />
+            <aside className="relative z-10 flex h-dvh w-72 max-w-[82vw] flex-col justify-between overflow-y-auto overscroll-contain border-r border-[#e6b34c]/30 bg-[#0e0803] p-5 shadow-2xl">
+              <div>
+                <div className="flex items-center justify-between border-b border-[#e6b34c]/20 pb-4">
+                  <div className="flex flex-col items-start">
+                    <img
+                      src="/turiya-logo.png"
+                      alt="Turiya"
+                      className="h-9 w-auto"
+                    />
+                    <span className="-mt-0.5 font-serif-luxury text-[10px] italic text-[#e8d5b0]">
+                      Crafted for Generations
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setDrawerOpen(false)}
+                    aria-label="Close menu"
+                    className="rounded-full p-1.5 text-[#f3c861] hover:bg-[#f3c861]/10"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+                <nav className="mt-5 flex flex-col gap-1.5">
+                  {[
+                    { label: "Home", to: "/" },
+                    { label: "Categories", to: "/categories" },
+                    { label: "Shop Now", to: "/shop" },
+                    { label: "My Orders", to: "/orders" },
+                    { label: "My Addresses", to: "/addresses" },
+                    { label: "Support", to: "/support" },
+                    { label: "My Cart", to: "/cart" },
+                    { label: "Account", to: "/account" },
+                    { label: "Our Heritage Story", to: "/story" },
+                  ].map((item) => (
+                    <Link
+                      key={item.to}
+                      to={item.to}
+                      onClick={() => setDrawerOpen(false)}
+                      className={`rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                        pathname === item.to
+                          ? "gold-pill-gradient text-[#1a1005]"
+                          : "text-[#f5ebd6] hover:bg-[#e6b34c]/10 hover:text-[#f3c861]"
+                      }`}
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                </nav>
+              </div>
+
+              <div className="mt-4 rounded-xl border border-[#e6b34c]/25 bg-[#1b1108] p-4 text-xs text-[#d6c6aa]">
+                <p className="font-semibold text-[#f3c861]">Need Assistance?</p>
+                <p className="mt-1">Connect live with Turiya Support</p>
                 <button
                   type="button"
-                  onClick={() => setDrawerOpen(false)}
-                  className="rounded-full p-1.5 text-[#f3c861] hover:bg-[#f3c861]/10"
+                  onClick={() => {
+                    setDrawerOpen(false);
+                    openChat();
+                  }}
+                  className="gold-pill-gradient mt-2.5 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-[#1a1005]"
                 >
-                  <X className="h-5 w-5" />
+                  <MessageSquare className="h-3.5 w-3.5" /> Chat Now
                 </button>
               </div>
-              <nav className="mt-6 flex flex-col gap-2">
-                {[
-                  { label: "Home", to: "/" },
-                  { label: "Categories", to: "/categories" },
-                  { label: "Shop Now", to: "/shop" },
-                  { label: "My Orders", to: "/orders" },
-                  { label: "My Addresses", to: "/addresses" },
-                  { label: "Support", to: "/support" },
-                  { label: "My Cart", to: "/cart" },
-                  { label: "Account", to: "/account" },
-                  { label: "Our Heritage Story", to: "/story" },
-                  { label: "Admin Panel", to: "/admin" },
-                ].map((item) => (
-                  <Link
-                    key={item.to}
-                    to={item.to}
-                    onClick={() => setDrawerOpen(false)}
-                    className={`rounded-xl px-4 py-3 text-sm font-semibold transition ${
-                      pathname === item.to
-                        ? "gold-pill-gradient text-[#1a1005]"
-                        : "text-[#f5ebd6] hover:bg-[#e6b34c]/10 hover:text-[#f3c861]"
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                ))}
-              </nav>
-            </div>
-
-            <div className="rounded-xl border border-[#e6b34c]/25 bg-[#1b1108] p-4 text-xs text-[#d6c6aa]">
-              <p className="font-semibold text-[#f3c861]">Need Assistance?</p>
-              <p className="mt-1">Connect live with Turiya Support</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setDrawerOpen(false);
-                  openChat();
-                }}
-                className="gold-pill-gradient mt-2.5 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-[#1a1005]"
-              >
-                <MessageSquare className="h-3.5 w-3.5" /> Chat Now
-              </button>
-            </div>
-          </aside>
-        </div>
-      )}
+            </aside>
+          </div>,
+          document.body
+        )}
     </>
   );
 }
