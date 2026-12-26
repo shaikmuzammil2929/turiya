@@ -2,7 +2,9 @@ import React, { createContext, useContext, useEffect, useState } from "react";
 import {
   AddressItem,
   CategoryItem,
+  CUSTOMER_REVIEWS,
   CustomerRecord,
+  HERO_SLIDES,
   INITIAL_ADDRESSES,
   INITIAL_CATEGORIES,
   INITIAL_CUSTOMERS,
@@ -13,10 +15,110 @@ import {
   OrderItem,
   OrderStatus,
   Product,
+  ReviewItem,
   SubcategoryItem,
+  SUPPORT_EMAIL,
   SupportTicket,
   TicketStatus,
+  WHATSAPP_DISPLAY,
 } from "../data/turiyaData";
+
+export interface StaffMember {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  permissions: string[];
+  active: boolean;
+}
+
+export interface HeroBanner {
+  id: string;
+  image: string;
+  eyebrow: string;
+  title: string;
+  subtitle: string;
+  cta: string;
+  category: string;
+}
+
+export interface WebsiteSettings {
+  logo: string;
+  tagline: string;
+  footerAddress: string;
+  supportEmail: string;
+  phoneDisplay: string;
+  instagramUrl: string;
+  facebookUrl: string;
+  copyrightText: string;
+  privacyPolicyText: string;
+  privacyPolicyFile?: string;
+  termsConditionsText: string;
+  termsConditionsFile?: string;
+  refundReturnPolicyText: string;
+  refundReturnPolicyFile?: string;
+  heroBanners: HeroBanner[];
+}
+
+const INITIAL_STAFF: StaffMember[] = [
+  {
+    id: "STF-01",
+    name: "Ramesh Kumar",
+    email: "ramesh@turiya.in",
+    role: "Super Admin",
+    permissions: [
+      "dashboard",
+      "categories",
+      "products",
+      "inventory",
+      "orders",
+      "customers",
+      "payments",
+      "offers",
+      "clothing",
+      "support",
+      "reviews",
+      "reports",
+      "staff",
+      "settings",
+    ],
+    active: true,
+  },
+  {
+    id: "STF-02",
+    name: "Kavitha Devi",
+    email: "kavitha@turiya.in",
+    role: "Support Lead",
+    permissions: ["dashboard", "orders", "support", "reviews"],
+    active: true,
+  },
+  {
+    id: "STF-03",
+    name: "Suresh Babu",
+    email: "suresh@turiya.in",
+    role: "Inventory Manager",
+    permissions: ["dashboard", "categories", "products", "inventory", "clothing"],
+    active: true,
+  },
+];
+
+const INITIAL_SETTINGS: WebsiteSettings = {
+  logo: "/turiya-logo.png",
+  tagline: "Crafted for Generations",
+  footerAddress: "Hyderabad & Etikoppaka, Andhra Pradesh, India",
+  supportEmail: SUPPORT_EMAIL,
+  phoneDisplay: WHATSAPP_DISPLAY,
+  instagramUrl: "https://instagram.com",
+  facebookUrl: "",
+  copyrightText: "© 2026 TURIYA. All rights reserved.",
+  privacyPolicyText:
+    "Turiya respects your privacy and protects your personal contact and delivery information. We only collect details necessary to fulfill your orders and provide customer support.",
+  termsConditionsText:
+    "All Turiya products—including Etikoppaka wooden crafts, daily groceries, and handloom clothing—undergo strict quality checks prior to dispatch.",
+  refundReturnPolicyText:
+    "We offer a 7-day hassle-free replacement or full refund for any damaged item, unworn handloom clothing with tags, or quality issues in groceries.",
+  heroBanners: HERO_SLIDES,
+};
 
 export interface CartItem {
   product: Product;
@@ -53,6 +155,9 @@ interface PersistedState {
   chatMessages: ChatMessage[];
   chatResolved: boolean;
   inquiries: InquiryRecord[];
+  reviews: ReviewItem[];
+  staff: StaffMember[];
+  siteSettings: WebsiteSettings;
   cart: { productId: string; quantity: number }[];
   wishlist: string[];
 }
@@ -89,6 +194,11 @@ function loadInitial(): PersistedState {
           ],
           chatResolved: Boolean(parsed.chatResolved),
           inquiries: parsed.inquiries || [],
+          reviews: parsed.reviews || CUSTOMER_REVIEWS,
+          staff: parsed.staff || INITIAL_STAFF,
+          siteSettings: parsed.siteSettings
+            ? { ...INITIAL_SETTINGS, ...parsed.siteSettings }
+            : INITIAL_SETTINGS,
           cart: parsed.cart || [
             { productId: "etikoppaka-ganesha", quantity: 1 },
             { productId: "daily-groceries-combo", quantity: 1 },
@@ -120,6 +230,9 @@ function loadInitial(): PersistedState {
     ],
     chatResolved: false,
     inquiries: [],
+    reviews: CUSTOMER_REVIEWS,
+    staff: INITIAL_STAFF,
+    siteSettings: INITIAL_SETTINGS,
     cart: [
       { productId: "etikoppaka-ganesha", quantity: 1 },
       { productId: "daily-groceries-combo", quantity: 1 },
@@ -194,6 +307,17 @@ interface StoreContextValue {
   setChatResolvedStatus: (resolved: boolean) => void;
   inquiries: InquiryRecord[];
   submitInquiry: (name: string, phone: string, message: string) => void;
+  // Reviews, Staff & Website Settings
+  reviews: ReviewItem[];
+  addReview: (rev: Omit<ReviewItem, "id">) => void;
+  updateReview: (id: string, patch: Partial<ReviewItem>) => void;
+  deleteReview: (id: string) => void;
+  staff: StaffMember[];
+  addStaff: (st: Omit<StaffMember, "id">) => void;
+  updateStaff: (id: string, patch: Partial<StaffMember>) => void;
+  deleteStaff: (id: string) => void;
+  siteSettings: WebsiteSettings;
+  updateSiteSettings: (patch: Partial<WebsiteSettings>) => void;
   toastMessage: string | null;
   showToast: (msg: string) => void;
   cartCount: number;
@@ -617,6 +741,64 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     showToast("Inquiry submitted to Turiya Admin Panel!");
   };
 
+  // Reviews CRUD
+  const addReview = (rev: Omit<ReviewItem, "id">) => {
+    const created: ReviewItem = { ...rev, id: `rev-${Date.now()}` };
+    setState((prev) => ({ ...prev, reviews: [created, ...prev.reviews] }));
+    showToast("Review added!");
+  };
+
+  const updateReview = (id: string, patch: Partial<ReviewItem>) => {
+    setState((prev) => ({
+      ...prev,
+      reviews: prev.reviews.map((r) => (r.id === id ? { ...r, ...patch } : r)),
+    }));
+    showToast("Review updated!");
+  };
+
+  const deleteReview = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      reviews: prev.reviews.filter((r) => r.id !== id),
+    }));
+    showToast("Review deleted");
+  };
+
+  // Staff RBAC CRUD
+  const addStaff = (st: Omit<StaffMember, "id">) => {
+    const created: StaffMember = {
+      ...st,
+      id: `STF-${String(state.staff.length + 1).padStart(2, "0")}`,
+    };
+    setState((prev) => ({ ...prev, staff: [...prev.staff, created] }));
+    showToast(`Staff member "${st.name}" created`);
+  };
+
+  const updateStaff = (id: string, patch: Partial<StaffMember>) => {
+    setState((prev) => ({
+      ...prev,
+      staff: prev.staff.map((s) => (s.id === id ? { ...s, ...patch } : s)),
+    }));
+    showToast("Staff permissions updated");
+  };
+
+  const deleteStaff = (id: string) => {
+    setState((prev) => ({
+      ...prev,
+      staff: prev.staff.filter((s) => s.id !== id),
+    }));
+    showToast("Staff member removed");
+  };
+
+  // Website Settings
+  const updateSiteSettings = (patch: Partial<WebsiteSettings>) => {
+    setState((prev) => ({
+      ...prev,
+      siteSettings: { ...prev.siteSettings, ...patch },
+    }));
+    showToast("Website settings saved & synced!");
+  };
+
   const unreadAdminCount = state.chatMessages.filter(
     (m) => m.sender === "customer" && !m.readByAdmin
   ).length;
@@ -673,6 +855,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setChatResolvedStatus,
         inquiries: state.inquiries,
         submitInquiry,
+        reviews: state.reviews,
+        addReview,
+        updateReview,
+        deleteReview,
+        staff: state.staff,
+        addStaff,
+        updateStaff,
+        deleteStaff,
+        siteSettings: state.siteSettings,
+        updateSiteSettings,
         toastMessage,
         showToast,
         cartCount,

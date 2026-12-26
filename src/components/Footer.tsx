@@ -1,10 +1,9 @@
 import { Link } from "react-router-dom";
 import { Mail, MapPin, MessageSquare, Phone } from "lucide-react";
 import { useStore } from "../context/StoreContext";
-import { SUPPORT_EMAIL, WHATSAPP_DISPLAY } from "../data/turiyaData";
 
 export function Footer() {
-  const { openChat } = useStore();
+  const { openChat, siteSettings } = useStore();
   return (
     <footer className="border-t border-[#e6b34c]/25 bg-[#090502] pb-28 pt-12 text-[#d9ccb4] lg:pb-10">
       <div className="mx-auto max-w-7xl px-4 sm:px-6">
@@ -13,13 +12,13 @@ export function Footer() {
           <div>
             <Link to="/" className="inline-block">
               <img
-                src="/turiya-logo.png"
+                src={siteSettings.logo || "/turiya-logo.png"}
                 alt="Turiya"
                 className="h-12 w-auto object-contain"
               />
             </Link>
             <p className="mt-1 font-serif-luxury text-xs italic text-[#e6b34c]">
-              Crafted for Generations
+              {siteSettings.tagline || "Crafted for Generations"}
             </p>
             <p className="mt-3 text-sm leading-relaxed text-[#bfb199]">
               Delivering authentic Etikoppaka wooden crafts, farm-fresh organic
@@ -36,7 +35,7 @@ export function Footer() {
                 <MessageSquare className="h-5 w-5" />
               </button>
               <a
-                href="https://instagram.com"
+                href={siteSettings.instagramUrl || "https://instagram.com"}
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
@@ -158,19 +157,19 @@ export function Footer() {
             <ul className="mt-4 space-y-3 text-sm">
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#e6b34c]" />
-                <span>Hyderabad &amp; Etikoppaka, Andhra Pradesh, India</span>
+                <span>{siteSettings.footerAddress}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Phone className="h-4 w-4 shrink-0 text-[#e6b34c]" />
-                <span>{WHATSAPP_DISPLAY}</span>
+                <span>{siteSettings.phoneDisplay}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="h-4 w-4 shrink-0 text-[#e6b34c]" />
                 <a
-                  href={`mailto:${SUPPORT_EMAIL}`}
+                  href={`mailto:${siteSettings.supportEmail}`}
                   className="transition hover:text-[#f3c861]"
                 >
-                  {SUPPORT_EMAIL}
+                  {siteSettings.supportEmail}
                 </a>
               </li>
               <li className="flex items-center gap-2.5">
@@ -189,7 +188,7 @@ export function Footer() {
 
         {/* Bottom Copyright & Developed by CODTECH IT SOLUTIONS */}
         <div className="mt-10 flex flex-col items-center justify-between gap-3 border-t border-[#e6b34c]/20 pt-6 text-center text-xs text-[#9c8e77] sm:flex-row sm:text-left">
-          <p>© 2026 TURIYA. All rights reserved.</p>
+          <p>{siteSettings.copyrightText}</p>
 
           <p>
             Developed by{" "}

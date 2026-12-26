@@ -1,7 +1,9 @@
 import { useParams } from "react-router-dom";
+import { useStore } from "../context/StoreContext";
 
 export function PolicyPage() {
   const { type } = useParams<{ type: string }>();
+  const { siteSettings } = useStore();
   const isPrivacy = type === "privacy";
 
   return (
@@ -12,32 +14,30 @@ export function PolicyPage() {
             ? "Privacy Policy"
             : "Terms & Conditions & Refund Policy"}
         </h1>
-        <div className="mt-5 space-y-4 text-sm leading-relaxed text-[#d9ccb4]">
+        <div className="mt-5 space-y-4 whitespace-pre-line text-sm leading-relaxed text-[#d9ccb4]">
           {isPrivacy ? (
             <>
-              <p>
-                Turiya respects your privacy and protects your personal contact
-                and delivery information. We only collect details necessary to
-                fulfill your orders and provide customer support.
-              </p>
-              <p>
-                We never sell or rent customer data to third parties. For any
-                privacy inquiries, please reach out to support@turiya.in.
-              </p>
+              <p>{siteSettings.privacyPolicyText}</p>
+              {siteSettings.privacyPolicyFile && (
+                <p className="text-xs text-[#f3c861]">
+                  Document: {siteSettings.privacyPolicyFile}
+                </p>
+              )}
             </>
           ) : (
             <>
-              <p>
-                All Turiya products—including Etikoppaka wooden crafts, daily
-                groceries, and handloom clothing—undergo strict quality checks
-                prior to dispatch.
-              </p>
-              <p>
-                <strong>Refund &amp; Replacement Policy:</strong> If you receive a
-                damaged item or experience a quality issue, please contact us
-                within 7 days of delivery with photos of the package for an
-                immediate replacement or full refund.
-              </p>
+              <div>
+                <h2 className="mb-1 font-bold text-[#f3c861]">
+                  Terms &amp; Conditions
+                </h2>
+                <p>{siteSettings.termsConditionsText}</p>
+              </div>
+              <div>
+                <h2 className="mb-1 font-bold text-[#f3c861]">
+                  Refund &amp; Return Policy
+                </h2>
+                <p>{siteSettings.refundReturnPolicyText}</p>
+              </div>
             </>
           )}
         </div>

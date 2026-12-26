@@ -42,10 +42,9 @@ import {
 } from "lucide-react";
 import { useStore } from "../context/StoreContext";
 import {
-  CUSTOMER_REVIEWS,
-  HERO_SLIDES,
   OrderStatus,
   Product,
+  ReviewItem,
   TicketStatus,
 } from "../data/turiyaData";
 
@@ -56,14 +55,11 @@ type AdminSection =
   | "inventory"
   | "orders"
   | "customers"
-  | "delivery"
   | "payments"
   | "offers"
-  | "banners"
   | "clothing"
   | "support"
   | "reviews"
-  | "notifications"
   | "reports"
   | "staff"
   | "settings";
@@ -166,7 +162,9 @@ export function AdminPage() {
     chatMessages,
     chatResolved,
     unreadAdminCount,
-    inquiries,
+    reviews,
+    staff,
+    siteSettings,
     addCategory,
     updateCategory,
     deleteCategory,
@@ -182,6 +180,13 @@ export function AdminPage() {
     sendAdminReply,
     markAdminChatRead,
     setChatResolvedStatus,
+    addReview,
+    updateReview,
+    deleteReview,
+    addStaff,
+    updateStaff,
+    deleteStaff,
+    updateSiteSettings,
     showToast,
   } = useStore();
 
@@ -189,7 +194,7 @@ export function AdminPage() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dateRange, setDateRange] = useState("Last 7 Days");
   const [salesPeriod, setSalesPeriod] = useState<"Week" | "Month" | "Year">("Week");
-  const [supportTab, setSupportTab] = useState<"chat" | "tickets">("chat");
+  const [activeStaffId, setActiveStaffId] = useState<string>("STF-01");
 
   // Lock body scroll when mobile sidebar is open
   useEffect(() => {
@@ -257,7 +262,6 @@ export function AdminPage() {
     active: true,
   });
 
-  // Offers, Staff, Notifications local state
   const [coupons, setCoupons] = useState([
     { code: "TURIYA10", discount: "10% OFF", minOrder: 499, active: true },
     { code: "FESTIVE15", discount: "15% OFF", minOrder: 999, active: true },
@@ -265,11 +269,34 @@ export function AdminPage() {
   ]);
   const [newCoupon, setNewCoupon] = useState({ code: "", discount: "", minOrder: 499 });
 
-  const [staffList] = useState([
-    { id: "STF-01", name: "Ramesh Kumar", role: "Store Manager", status: "Active" },
-    { id: "STF-02", name: "Kavitha Devi", role: "Support Lead", status: "Active" },
-    { id: "STF-03", name: "Suresh Babu", role: "Dispatch Coordinator", status: "Active" },
-  ]);
+  // Reviews Modal / Form
+  const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
+  const [reviewForm, setReviewForm] = useState({
+    name: "",
+    city: "",
+    product: "Etikoppaka Ganesha Idol",
+    rating: 5,
+    quote: "",
+  });
+
+  // Staff RBAC Form
+  const [staffForm, setStaffForm] = useState({
+    name: "",
+    email: "",
+    role: "Support Lead",
+    permissions: ["dashboard", "orders", "support", "reviews"] as string[],
+  });
+
+  // Website Settings Banner Form
+  const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
+  const [bannerForm, setBannerForm] = useState({
+    eyebrow: "",
+    title: "",
+    subtitle: "",
+    cta: "Shop Now",
+    category: categories[0]?.id || "wooden",
+    image: "/hero-wooden.png",
+  });
 
   // Chat & Tickets
   const [reply, setReply] = useState("");
@@ -291,7 +318,9 @@ export function AdminPage() {
     (t) => t.status === "Open" || t.status === "In Progress"
   ).length;
 
-  const sidebarItems: {
+  const activeStaff = staff.find((s) => s.id === activeStaffId) || staff[0];
+
+  const allSidebarItems: {
     id: AdminSection;
     label: string;
     icon: typeof LayoutDashboard;
@@ -308,10 +337,8 @@ export function AdminPage() {
       badge: activeOrdersCount || undefined,
     },
     { id: "customers", label: "Customers", icon: Users },
-    { id: "delivery", label: "Delivery Management", icon: Truck },
     { id: "payments", label: "Payments & Transactions", icon: CreditCard },
     { id: "offers", label: "Offers & Coupons", icon: Percent },
-    { id: "banners", label: "Home Page & Banners", icon: Home },
     { id: "clothing", label: "Clothing Management", icon: Shirt },
     {
       id: "support",
@@ -320,11 +347,16 @@ export function AdminPage() {
       badge: unreadAdminCount + pendingComplaints || undefined,
     },
     { id: "reviews", label: "Ratings & Reviews", icon: Star },
-    { id: "notifications", label: "Notifications", icon: Bell },
     { id: "reports", label: "Reports & Analytics", icon: BarChart3 },
     { id: "staff", label: "Staff Management", icon: UserCheck },
     { id: "settings", label: "Website Settings", icon: Settings },
   ];
+
+  const sidebarItems = activeStaff
+    ? allSidebarItems.filter((item) =>
+        activeStaff.permissions.includes(item.id)
+      )
+    : allSidebarItems;
 
   const handleSelectSection = (id: AdminSection) => {
     setSection(id);
@@ -628,29 +660,28 @@ export function AdminPage() {
             </div>
 
             <div className="flex items-center gap-2.5 sm:gap-3">
-              <button
-                type="button"
-                onClick={() => handleSelectSection("notifications")}
-                aria-label="Admin notifications"
-                className="relative flex h-9 w-9 items-center justify-center rounded-full border border-[#d6b67c] bg-white text-[#4f2e0d] shadow-xs"
+              {/* Role-Based Access Switcher */}
+              <select
+                value={activeStaffId}
+                onChange={(e) => {
+                  const id = e.target.value;
+                  setActiveStaffId(id);
+                  const chosen = staff.find((s) => s.id === id);
+                  if (chosen && !chosen.permissions.includes(section)) {
+                    setSection((chosen.permissions[0] as AdminSection) || "dashboard");
+                  }
+                }}
+                aria-label="Active Staff Role"
+                className="rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305] shadow-xs"
               >
-                <Bell className="h-4 w-4" />
-                {(unreadAdminCount > 0 || pendingComplaints > 0) && (
-                  <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white">
-                    {unreadAdminCount + pendingComplaints}
-                  </span>
-                )}
-              </button>
-
-              <div className="flex items-center gap-2 rounded-full border border-[#d6b67c] bg-white py-1 pl-1.5 pr-3 shadow-xs">
-                <img
-                  src="/images/avatar-priya.png"
-                  alt="Admin"
-                  className="h-7 w-7 rounded-full object-cover"
-                />
-                <span className="text-xs font-bold text-[#241305]">Admin</span>
-                <ChevronDown className="h-3.5 w-3.5 text-[#6d4f28]" />
-              </div>
+                {staff
+                  .filter((s) => s.active)
+                  .map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name} ({s.role})
+                    </option>
+                  ))}
+              </select>
 
               <button
                 type="button"
@@ -1446,8 +1477,8 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* 5 & 7. ORDERS & DELIVERY MANAGEMENT */}
-          {(section === "orders" || section === "delivery") && (
+          {/* 5. ORDERS MANAGEMENT */}
+          {section === "orders" && (
             <div className="space-y-3">
               {orders.map((o) => (
                 <div
@@ -1637,239 +1668,301 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* 10. HOME PAGE & BANNERS */}
-          {section === "banners" && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {HERO_SLIDES.map((s) => (
-                <div
-                  key={s.id}
-                  className="overflow-hidden rounded-2xl border border-[#d6b67c] bg-white shadow"
-                >
-                  <img
-                    src={s.image}
-                    alt={s.title}
-                    className="h-36 w-full object-cover"
-                  />
-                  <div className="p-4">
-                    <p className="text-xs font-bold text-[#8f5b12]">
-                      {s.eyebrow}
-                    </p>
-                    <p className="font-serif-luxury text-base font-bold text-[#241305]">
-                      {s.title.replace("\n", " ")}
-                    </p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* 12. CUSTOMER SUPPORT (LIVE CHAT + TICKETS) */}
+          {/* 12. CUSTOMER SUPPORT (LIVE CHAT + ISSUE TICKETS WITH RESOLVE & ANSWER) */}
           {section === "support" && (
-            <div className="space-y-5">
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSupportTab("chat")}
-                  className={`rounded-full px-5 py-2 text-xs font-bold ${
-                    supportTab === "chat"
-                      ? "gold-pill-gradient text-[#1a0d04]"
-                      : "border border-[#d6b67c] bg-white text-[#241305]"
-                  }`}
-                >
-                  Live Chat ({chatMessages.length})
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSupportTab("tickets")}
-                  className={`rounded-full px-5 py-2 text-xs font-bold ${
-                    supportTab === "tickets"
-                      ? "gold-pill-gradient text-[#1a0d04]"
-                      : "border border-[#d6b67c] bg-white text-[#241305]"
-                  }`}
-                >
-                  Tickets &amp; Complaints ({tickets.length})
-                </button>
-              </div>
-
-              {supportTab === "chat" ? (
-                <div className="flex flex-col overflow-hidden rounded-3xl border border-[#d6b67c] bg-white shadow-lg">
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0e3c8] bg-[#351e09] px-5 py-3.5 text-white">
-                    <div>
-                      <p className="font-bold text-[#f9de7a]">
-                        Priya Reddy • Live Support Session
-                      </p>
-                      <p className="text-[11px] text-[#e8d5b0]">
-                        Synced directly with Customer Chat
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setChatResolvedStatus(!chatResolved)}
-                      className="gold-pill-gradient inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold text-[#1a0d04]"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      {chatResolved ? "Reopen" : "Mark Resolved"}
-                    </button>
+            <div className="space-y-6">
+              {/* Live Support Chat */}
+              <div className="flex flex-col overflow-hidden rounded-3xl border border-[#d6b67c] bg-white shadow-lg">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0e3c8] bg-[#351e09] px-5 py-3.5 text-white">
+                  <div>
+                    <p className="font-bold text-[#f9de7a]">
+                      Priya Reddy • Live Support Session
+                    </p>
+                    <p className="text-[11px] text-[#e8d5b0]">
+                      Synced directly with Customer Chat &amp; Issue Tickets
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setChatResolvedStatus(!chatResolved)}
+                    className="gold-pill-gradient inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold text-[#1a0d04]"
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {chatResolved ? "Reopen" : "Mark Resolved"}
+                  </button>
+                </div>
 
-                  <div className="max-h-80 space-y-3 overflow-y-auto bg-[#fbf4e4] p-4">
-                    {chatMessages.map((msg) => {
-                      const isAdmin = msg.sender === "admin";
-                      return (
+                <div className="max-h-72 space-y-3 overflow-y-auto bg-[#fbf4e4] p-4">
+                  {chatMessages.map((msg) => {
+                    const isAdmin = msg.sender === "admin";
+                    return (
+                      <div
+                        key={msg.id}
+                        className={`flex flex-col ${
+                          isAdmin ? "items-end" : "items-start"
+                        }`}
+                      >
                         <div
-                          key={msg.id}
-                          className={`flex flex-col ${
-                            isAdmin ? "items-end" : "items-start"
+                          className={`max-w-[82%] rounded-2xl px-4 py-2 text-sm shadow-xs ${
+                            isAdmin
+                              ? "bg-[#351e09] text-[#f9de7a]"
+                              : "border border-[#d6b67c] bg-white text-[#1f1206]"
                           }`}
                         >
-                          <div
-                            className={`max-w-[82%] rounded-2xl px-4 py-2 text-sm shadow-xs ${
-                              isAdmin
-                                ? "bg-[#351e09] text-[#f9de7a]"
-                                : "border border-[#d6b67c] bg-white text-[#1f1206]"
-                            }`}
-                          >
-                            {msg.text}
-                          </div>
-                          <span className="mt-1 text-[10px] text-[#6d4f28]">
-                            {isAdmin ? "Admin" : "Customer"} • {msg.timestamp}
-                          </span>
+                          {msg.text}
                         </div>
-                      );
-                    })}
-                  </div>
-
-                  <form
-                    onSubmit={handleReply}
-                    className="flex gap-2 border-t border-[#f0e3c8] bg-white p-3"
-                  >
-                    <input
-                      type="text"
-                      value={reply}
-                      onChange={(e) => setReply(e.target.value)}
-                      placeholder="Reply to customer..."
-                      className="flex-1 rounded-full border border-[#dfd2bc] px-4 py-2 text-sm"
-                    />
-                    <button
-                      type="submit"
-                      className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold text-[#1a0d04]"
-                    >
-                      <Send className="h-3.5 w-3.5" /> Reply
-                    </button>
-                  </form>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  {tickets.map((t) => (
-                    <div
-                      key={t.id}
-                      className="rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-bold text-[#8f5b12]">
-                          {t.id} • {t.customerName} • {t.category}
+                        <span className="mt-1 text-[10px] text-[#6d4f28]">
+                          {isAdmin ? "Admin" : "Customer"} • {msg.timestamp}
                         </span>
-                        <select
-                          value={t.status}
-                          onChange={(e) =>
-                            updateTicketStatus(
-                              t.id,
-                              e.target.value as TicketStatus,
-                              ticketNotes[t.id]
-                            )
-                          }
-                          className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold"
-                        >
-                          {TICKET_STATUSES.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
                       </div>
-                      <p className="mt-2 text-sm font-bold">{t.subject}</p>
-                      <p className="mt-1 text-[#6d4f28]">{t.description}</p>
-                      <div className="mt-3 flex gap-2">
-                        <input
-                          type="text"
-                          value={ticketNotes[t.id] ?? t.adminNote ?? ""}
-                          onChange={(e) =>
-                            setTicketNotes({
-                              ...ticketNotes,
-                              [t.id]: e.target.value,
-                            })
-                          }
-                          placeholder="Add admin note..."
-                          className="flex-1 rounded-xl border border-[#dfd2bc] px-3 py-1.5"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateTicketStatus(
-                              t.id,
-                              "Resolved",
-                              ticketNotes[t.id] || "Resolved by Admin"
-                            )
-                          }
-                          className="gold-pill-gradient rounded-xl px-4 py-1.5 font-bold text-[#1a0d04]"
-                        >
-                          Resolve
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-          )}
 
-          {/* 13. RATINGS & REVIEWS */}
-          {section === "reviews" && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              {CUSTOMER_REVIEWS.map((r) => (
-                <div
-                  key={r.id}
-                  className="rounded-2xl border border-[#d6b67c] bg-white p-4 shadow-xs"
+                <form
+                  onSubmit={handleReply}
+                  className="flex gap-2 border-t border-[#f0e3c8] bg-white p-3"
                 >
-                  <div className="flex items-center justify-between">
-                    <p className="font-bold text-[#241305]">
-                      {r.name} ({r.city})
-                    </p>
-                    <span className="text-xs font-bold text-amber-600">
-                      ★ {r.rating}.0
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs font-semibold text-[#8f5b12]">
-                    {r.product}
-                  </p>
-                  <p className="mt-2 text-xs italic text-[#4f381b]">
-                    &ldquo;{r.quote}&rdquo;
-                  </p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* 14. NOTIFICATIONS */}
-          {section === "notifications" && (
-            <div className="space-y-2.5">
-              <div className="rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs">
-                <p className="font-bold text-[#241305]">
-                  {orders.length} orders recorded • {pendingComplaints} open
-                  tickets • {inquiries.length} inquiries
-                </p>
+                  <input
+                    type="text"
+                    value={reply}
+                    onChange={(e) => setReply(e.target.value)}
+                    placeholder="Reply to customer..."
+                    className="flex-1 rounded-full border border-[#dfd2bc] px-4 py-2 text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold text-[#1a0d04]"
+                  >
+                    <Send className="h-3.5 w-3.5" /> Reply
+                  </button>
+                </form>
               </div>
-              {inquiries.map((inq) => (
-                <div
-                  key={inq.id}
-                  className="rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
+
+              {/* Issue-Related Tickets Shown Directly Under Support Chat */}
+              <div className="space-y-3">
+                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
+                  Issue-Related Tickets ({tickets.length}) — Click Resolve &amp;
+                  Answer
+                </h2>
+                {tickets.map((t) => (
+                  <div
+                    key={t.id}
+                    className="rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-bold text-[#8f5b12]">
+                        {t.id} • {t.customerName} • {t.category}
+                        {t.orderId ? ` • Order ${t.orderId}` : ""}
+                      </span>
+                      <select
+                        value={t.status}
+                        onChange={(e) =>
+                          updateTicketStatus(
+                            t.id,
+                            e.target.value as TicketStatus,
+                            ticketNotes[t.id]
+                          )
+                        }
+                        className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold"
+                      >
+                        {TICKET_STATUSES.map((st) => (
+                          <option key={st} value={st}>
+                            {st}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <p className="mt-2 text-sm font-bold text-[#241305]">
+                      {t.subject}
+                    </p>
+                    <p className="mt-1 text-[#6d4f28]">{t.description}</p>
+                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                      <input
+                        type="text"
+                        value={ticketNotes[t.id] ?? t.adminNote ?? ""}
+                        onChange={(e) =>
+                          setTicketNotes({
+                            ...ticketNotes,
+                            [t.id]: e.target.value,
+                          })
+                        }
+                        placeholder="Type your answer for the customer..."
+                        className="flex-1 rounded-xl border border-[#dfd2bc] px-3 py-2"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const answer =
+                            (ticketNotes[t.id] || "").trim() ||
+                            "Issue resolved by Turiya Support.";
+                          updateTicketStatus(t.id, "Resolved", answer);
+                          sendAdminReply(`[Ticket ${t.id} Resolved] ${answer}`);
+                        }}
+                        className="gold-pill-gradient inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 font-bold text-[#1a0d04]"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Resolve &amp;
+                        Send Answer
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 13. RATINGS & REVIEWS (EDIT, DELETE, ADD NEW) */}
+          {section === "reviews" && (
+            <div className="space-y-5">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!reviewForm.name.trim() || !reviewForm.quote.trim()) return;
+                  if (editingReviewId) {
+                    updateReview(editingReviewId, {
+                      name: reviewForm.name.trim(),
+                      initial: reviewForm.name.trim()[0].toUpperCase(),
+                      city: reviewForm.city.trim() || "India",
+                      product: reviewForm.product.trim(),
+                      rating: Number(reviewForm.rating),
+                      quote: reviewForm.quote.trim(),
+                    });
+                    setEditingReviewId(null);
+                  } else {
+                    addReview({
+                      name: reviewForm.name.trim(),
+                      initial: reviewForm.name.trim()[0].toUpperCase(),
+                      city: reviewForm.city.trim() || "India",
+                      product: reviewForm.product.trim(),
+                      rating: Number(reviewForm.rating),
+                      quote: reviewForm.quote.trim(),
+                    });
+                  }
+                  setReviewForm({
+                    name: "",
+                    city: "",
+                    product: "Etikoppaka Ganesha Idol",
+                    rating: 5,
+                    quote: "",
+                  });
+                }}
+                className="grid grid-cols-1 gap-3 rounded-2xl border border-[#d6b67c] bg-white p-5 shadow sm:grid-cols-4"
+              >
+                <h2 className="font-serif-luxury text-lg font-bold text-[#241305] sm:col-span-4">
+                  {editingReviewId ? "Edit Review" : "Add / Upload New Review"}
+                </h2>
+                <input
+                  type="text"
+                  required
+                  value={reviewForm.name}
+                  onChange={(e) =>
+                    setReviewForm({ ...reviewForm, name: e.target.value })
+                  }
+                  placeholder="Customer Name"
+                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  value={reviewForm.city}
+                  onChange={(e) =>
+                    setReviewForm({ ...reviewForm, city: e.target.value })
+                  }
+                  placeholder="City"
+                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
+                />
+                <input
+                  type="text"
+                  value={reviewForm.product}
+                  onChange={(e) =>
+                    setReviewForm({ ...reviewForm, product: e.target.value })
+                  }
+                  placeholder="Product Name"
+                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
+                />
+                <select
+                  value={reviewForm.rating}
+                  onChange={(e) =>
+                    setReviewForm({
+                      ...reviewForm,
+                      rating: Number(e.target.value),
+                    })
+                  }
+                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
                 >
-                  <p className="font-bold text-[#8f5b12]">
-                    Inquiry from {inq.name} ({inq.phone})
-                  </p>
-                  <p className="mt-1 text-[#241305]">{inq.message}</p>
-                </div>
-              ))}
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <option key={n} value={n}>
+                      {n} Stars
+                    </option>
+                  ))}
+                </select>
+                <textarea
+                  rows={2}
+                  required
+                  value={reviewForm.quote}
+                  onChange={(e) =>
+                    setReviewForm({ ...reviewForm, quote: e.target.value })
+                  }
+                  placeholder="Customer review text..."
+                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm sm:col-span-3"
+                />
+                <button
+                  type="submit"
+                  className="gold-pill-gradient rounded-xl py-2.5 text-sm font-bold text-[#1a0d04]"
+                >
+                  {editingReviewId ? "Update Review" : "+ Upload Review"}
+                </button>
+              </form>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {reviews.map((r: ReviewItem) => (
+                  <div
+                    key={r.id}
+                    className="flex flex-col justify-between rounded-2xl border border-[#d6b67c] bg-white p-4 shadow-xs"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <p className="font-bold text-[#241305]">
+                          {r.name} ({r.city})
+                        </p>
+                        <span className="text-xs font-bold text-amber-600">
+                          ★ {r.rating}.0
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs font-semibold text-[#8f5b12]">
+                        {r.product}
+                      </p>
+                      <p className="mt-2 text-xs italic text-[#4f381b]">
+                        &ldquo;{r.quote}&rdquo;
+                      </p>
+                    </div>
+                    <div className="mt-3 flex gap-2 border-t border-[#f0e3c8] pt-2.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingReviewId(r.id);
+                          setReviewForm({
+                            name: r.name,
+                            city: r.city,
+                            product: r.product,
+                            rating: r.rating,
+                            quote: r.quote,
+                          });
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold text-[#8f5b12]"
+                      >
+                        <Pencil className="h-3 w-3" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteReview(r.id)}
+                        className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 font-bold text-rose-700"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1905,45 +1998,482 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* 16. STAFF MANAGEMENT */}
+          {/* 16. STAFF MANAGEMENT (CREATE STAFF + ROLE-BASED ACCESS) */}
           {section === "staff" && (
-            <div className="space-y-3">
-              {staffList.map((st) => (
-                <div
-                  key={st.id}
-                  className="flex items-center justify-between rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
-                >
-                  <div>
-                    <p className="text-sm font-bold text-[#241305]">
-                      {st.name} ({st.id})
-                    </p>
-                    <p className="text-[#6d4f28]">{st.role}</p>
-                  </div>
-                  <span className="rounded-full bg-emerald-100 px-3 py-1 font-bold text-emerald-800">
-                    {st.status}
-                  </span>
+            <div className="space-y-6">
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (!staffForm.name.trim()) return;
+                  addStaff({
+                    name: staffForm.name.trim(),
+                    email: staffForm.email.trim() || "staff@turiya.in",
+                    role: staffForm.role,
+                    permissions: staffForm.permissions,
+                    active: true,
+                  });
+                  setStaffForm({
+                    name: "",
+                    email: "",
+                    role: "Support Lead",
+                    permissions: ["dashboard", "orders", "support", "reviews"],
+                  });
+                }}
+                className="space-y-4 rounded-2xl border border-[#d6b67c] bg-white p-5 shadow"
+              >
+                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
+                  Create Staff &amp; Assign Role-Based Access
+                </h2>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    required
+                    value={staffForm.name}
+                    onChange={(e) =>
+                      setStaffForm({ ...staffForm, name: e.target.value })
+                    }
+                    placeholder="Staff Full Name"
+                    className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
+                  />
+                  <input
+                    type="email"
+                    value={staffForm.email}
+                    onChange={(e) =>
+                      setStaffForm({ ...staffForm, email: e.target.value })
+                    }
+                    placeholder="Staff Email"
+                    className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
+                  />
+                  <select
+                    value={staffForm.role}
+                    onChange={(e) =>
+                      setStaffForm({ ...staffForm, role: e.target.value })
+                    }
+                    className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
+                  >
+                    <option>Super Admin</option>
+                    <option>Store Manager</option>
+                    <option>Support Lead</option>
+                    <option>Inventory Manager</option>
+                    <option>Order Coordinator</option>
+                  </select>
                 </div>
-              ))}
+
+                <div>
+                  <p className="mb-2 text-xs font-bold uppercase text-[#6d4f28]">
+                    Module Permissions (Role-Based Access)
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {allSidebarItems.map((mod) => {
+                      const checked = staffForm.permissions.includes(mod.id);
+                      return (
+                        <button
+                          key={mod.id}
+                          type="button"
+                          onClick={() =>
+                            setStaffForm((prev) => ({
+                              ...prev,
+                              permissions: checked
+                                ? prev.permissions.filter((p) => p !== mod.id)
+                                : [...prev.permissions, mod.id],
+                            }))
+                          }
+                          className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                            checked
+                              ? "bg-[#351e09] text-[#f9de7a]"
+                              : "border border-[#d6b67c] bg-[#fbf4e4] text-[#5c3a12]"
+                          }`}
+                        >
+                          {checked ? "✓ " : "+ "}
+                          {mod.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  type="submit"
+                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-bold text-[#1a0d04]"
+                >
+                  <Plus className="h-4 w-4" /> Create Staff Member
+                </button>
+              </form>
+
+              <div className="space-y-3">
+                {staff.map((st) => (
+                  <div
+                    key={st.id}
+                    className="rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-bold text-[#241305]">
+                          {st.name} ({st.id})
+                        </p>
+                        <p className="text-[#6d4f28]">
+                          {st.role} • {st.email}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateStaff(st.id, { active: !st.active })
+                          }
+                          className={`rounded-full px-3 py-1 font-bold ${
+                            st.active
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-rose-100 text-rose-800"
+                          }`}
+                        >
+                          {st.active ? "Active" : "Disabled"}
+                        </button>
+                        {st.id !== "STF-01" && (
+                          <button
+                            type="button"
+                            onClick={() => deleteStaff(st.id)}
+                            className="rounded-full bg-rose-100 px-3 py-1 font-bold text-rose-700"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                    <p className="mt-2 text-[11px] text-[#6d4f28]">
+                      Access:{" "}
+                      <span className="font-semibold text-[#241305]">
+                        {st.permissions.join(", ")}
+                      </span>
+                    </p>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
-          {/* 17. WEBSITE SETTINGS */}
+          {/* 17. WEBSITE SETTINGS (ALL-IN-ONE: LOGO, BANNERS, FOOTER, MAIL, SOCIAL, POLICIES, COPYRIGHTS) */}
           {section === "settings" && (
-            <div className="rounded-2xl border border-[#d6b67c] bg-white p-6 shadow-xs">
-              <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
-                Turiya Website Settings
-              </h2>
-              <div className="mt-4 space-y-2 text-sm text-[#4f381b]">
-                <p>
-                  Brand: <strong>Turiya — Crafted for Generations</strong>
-                </p>
-                <p>
-                  Support Email: <strong>support@turiya.in</strong>
-                </p>
-                <p>
-                  Storefront Sync:{" "}
-                  <strong className="text-emerald-700">Active</strong>
-                </p>
+            <div className="space-y-6">
+              {/* 1. Logo & Tagline */}
+              <div className="rounded-2xl border border-[#d6b67c] bg-white p-5 shadow">
+                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
+                  Logo &amp; Brand Tagline
+                </h2>
+                <div className="mt-3 flex flex-wrap items-center gap-4">
+                  <div className="rounded-xl bg-[#090502] p-3">
+                    <img
+                      src={siteSettings.logo}
+                      alt="Site Logo"
+                      className="h-12 w-auto object-contain"
+                    />
+                  </div>
+                  <label className="gold-pill-gradient inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-[#1a0d04]">
+                    <Upload className="h-3.5 w-3.5" /> Upload New Logo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const url = await compressImageFile(f);
+                        updateSiteSettings({ logo: url });
+                      }}
+                    />
+                  </label>
+                  <input
+                    type="text"
+                    value={siteSettings.tagline}
+                    onChange={(e) =>
+                      updateSiteSettings({ tagline: e.target.value })
+                    }
+                    placeholder="Tagline"
+                    className="flex-1 rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              {/* 2. Hero Banners (Edit, Delete & Upload New) */}
+              <div className="rounded-2xl border border-[#d6b67c] bg-white p-5 shadow">
+                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
+                  Hero Banners (Edit, Delete &amp; Upload New)
+                </h2>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    if (!bannerForm.title.trim()) return;
+                    if (editingBannerId) {
+                      updateSiteSettings({
+                        heroBanners: siteSettings.heroBanners.map((b) =>
+                          b.id === editingBannerId
+                            ? { ...b, ...bannerForm }
+                            : b
+                        ),
+                      });
+                      setEditingBannerId(null);
+                    } else {
+                      updateSiteSettings({
+                        heroBanners: [
+                          ...siteSettings.heroBanners,
+                          { ...bannerForm, id: `banner-${Date.now()}` },
+                        ],
+                      });
+                    }
+                    setBannerForm({
+                      eyebrow: "",
+                      title: "",
+                      subtitle: "",
+                      cta: "Shop Now",
+                      category: categories[0]?.id || "wooden",
+                      image: "/hero-wooden.png",
+                    });
+                  }}
+                  className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3"
+                >
+                  <input
+                    type="text"
+                    value={bannerForm.eyebrow}
+                    onChange={(e) =>
+                      setBannerForm({ ...bannerForm, eyebrow: e.target.value })
+                    }
+                    placeholder="Eyebrow (e.g. Authentic)"
+                    className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="text"
+                    required
+                    value={bannerForm.title}
+                    onChange={(e) =>
+                      setBannerForm({ ...bannerForm, title: e.target.value })
+                    }
+                    placeholder="Banner Title"
+                    className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
+                  />
+                  <input
+                    type="text"
+                    value={bannerForm.subtitle}
+                    onChange={(e) =>
+                      setBannerForm({ ...bannerForm, subtitle: e.target.value })
+                    }
+                    placeholder="Subtitle"
+                    className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
+                  />
+                  <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-2 text-xs font-bold text-[#5c3a12]">
+                    <Upload className="h-3.5 w-3.5" /> Upload Banner Pic
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        const url = await compressImageFile(f);
+                        setBannerForm((prev) => ({ ...prev, image: url }));
+                      }}
+                    />
+                  </label>
+                  <button
+                    type="submit"
+                    className="gold-pill-gradient rounded-xl py-2 text-sm font-bold text-[#1a0d04] sm:col-span-2"
+                  >
+                    {editingBannerId ? "Update Banner" : "+ Upload New Banner"}
+                  </button>
+                </form>
+
+                <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                  {siteSettings.heroBanners.map((b) => (
+                    <div
+                      key={b.id}
+                      className="overflow-hidden rounded-xl border border-[#e6d7bd] bg-[#fbf4e4]"
+                    >
+                      <img
+                        src={b.image}
+                        alt={b.title}
+                        className="h-28 w-full object-cover"
+                      />
+                      <div className="p-3 text-xs">
+                        <p className="font-bold text-[#241305]">
+                          {b.title.replace("\n", " ")}
+                        </p>
+                        <div className="mt-2 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingBannerId(b.id);
+                              setBannerForm({
+                                eyebrow: b.eyebrow,
+                                title: b.title,
+                                subtitle: b.subtitle,
+                                cta: b.cta,
+                                category: b.category,
+                                image: b.image,
+                              });
+                            }}
+                            className="rounded-full border border-[#d6b67c] bg-white px-2.5 py-0.5 font-bold text-[#8f5b12]"
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateSiteSettings({
+                                heroBanners: siteSettings.heroBanners.filter(
+                                  (x) => x.id !== b.id
+                                ),
+                              })
+                            }
+                            className="rounded-full bg-rose-100 px-2.5 py-0.5 font-bold text-rose-700"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* 3. Footer Address, Mail, Phone, Social Media & Copyright */}
+              <div className="rounded-2xl border border-[#d6b67c] bg-white p-5 shadow">
+                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
+                  Footer Address, Email, Social Media &amp; Copyrights
+                </h2>
+                <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="block text-xs font-bold text-[#5c3a12]">
+                      Footer Address
+                    </label>
+                    <input
+                      type="text"
+                      value={siteSettings.footerAddress}
+                      onChange={(e) =>
+                        updateSiteSettings({ footerAddress: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#5c3a12]">
+                      Support Email
+                    </label>
+                    <input
+                      type="email"
+                      value={siteSettings.supportEmail}
+                      onChange={(e) =>
+                        updateSiteSettings({ supportEmail: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#5c3a12]">
+                      Phone Display
+                    </label>
+                    <input
+                      type="text"
+                      value={siteSettings.phoneDisplay}
+                      onChange={(e) =>
+                        updateSiteSettings({ phoneDisplay: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#5c3a12]">
+                      Instagram / Social Media Link
+                    </label>
+                    <input
+                      type="url"
+                      value={siteSettings.instagramUrl}
+                      onChange={(e) =>
+                        updateSiteSettings({ instagramUrl: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                  <div className="sm:col-span-2">
+                    <label className="block text-xs font-bold text-[#5c3a12]">
+                      Copyrights Reserved By
+                    </label>
+                    <input
+                      type="text"
+                      value={siteSettings.copyrightText}
+                      onChange={(e) =>
+                        updateSiteSettings({ copyrightText: e.target.value })
+                      }
+                      className="mt-1 w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* 4. Policies (Privacy, Terms & Conditions, Refund & Return) */}
+              <div className="rounded-2xl border border-[#d6b67c] bg-white p-5 shadow">
+                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
+                  Policies (Privacy, Terms &amp; Conditions, Refund &amp; Return)
+                </h2>
+                <div className="mt-4 space-y-4">
+                  {[
+                    {
+                      label: "Privacy Policy",
+                      textKey: "privacyPolicyText" as const,
+                      fileKey: "privacyPolicyFile" as const,
+                    },
+                    {
+                      label: "Terms & Conditions",
+                      textKey: "termsConditionsText" as const,
+                      fileKey: "termsConditionsFile" as const,
+                    },
+                    {
+                      label: "Refund & Return Policy",
+                      textKey: "refundReturnPolicyText" as const,
+                      fileKey: "refundReturnPolicyFile" as const,
+                    },
+                  ].map((pol) => (
+                    <div
+                      key={pol.textKey}
+                      className="rounded-xl border border-[#e6d7bd] bg-[#fbf4e4] p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#241305]">
+                          {pol.label}
+                        </span>
+                        <label className="gold-pill-gradient inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-bold text-[#1a0d04]">
+                          <Upload className="h-3 w-3" /> Upload Document
+                          <input
+                            type="file"
+                            accept=".txt,.md,.pdf,.doc,.docx"
+                            className="hidden"
+                            onChange={(e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              updateSiteSettings({ [pol.fileKey]: f.name });
+                              if (f.name.endsWith(".txt") || f.name.endsWith(".md")) {
+                                f.text().then((txt) =>
+                                  updateSiteSettings({ [pol.textKey]: txt })
+                                );
+                              }
+                            }}
+                          />
+                        </label>
+                      </div>
+                      {siteSettings[pol.fileKey] && (
+                        <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                          Uploaded: {siteSettings[pol.fileKey]}
+                        </p>
+                      )}
+                      <textarea
+                        rows={2}
+                        value={siteSettings[pol.textKey]}
+                        onChange={(e) =>
+                          updateSiteSettings({ [pol.textKey]: e.target.value })
+                        }
+                        className="mt-2 w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2 text-xs"
+                      />
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}

@@ -15,7 +15,7 @@ interface TuriyaHeaderProps {
 export function TuriyaHeader({
   showBack = false,
 }: TuriyaHeaderProps) {
-  const { cartCount, showToast, openChat } = useStore();
+  const { cartCount, showToast, openChat, siteSettings } = useStore();
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const [scrolled, setScrolled] = useState(false);
@@ -99,12 +99,12 @@ export function TuriyaHeader({
             >
               <Link to="/" className="flex flex-col items-start">
                 <img
-                  src="/turiya-logo.png"
+                  src={siteSettings.logo || "/turiya-logo.png"}
                   alt="Turiya"
                   className="h-10 w-auto object-contain select-none sm:h-11"
                 />
                 <span className="-mt-0.5 font-serif-luxury text-[10px] italic tracking-wide text-[#e8d5b0] sm:text-[11px]">
-                  Crafted for Generations
+                  {siteSettings.tagline || "Crafted for Generations"}
                 </span>
               </Link>
             </motion.div>

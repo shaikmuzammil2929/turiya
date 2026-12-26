@@ -11,11 +11,7 @@ import {
   ShoppingCart,
   Star,
 } from "lucide-react";
-import {
-  CUSTOMER_REVIEWS,
-  FAQS,
-  HERO_SLIDES,
-} from "../data/turiyaData";
+import { FAQS } from "../data/turiyaData";
 import { useStore } from "../context/StoreContext";
 import { RevealOnScroll } from "../components/RevealOnScroll";
 
@@ -23,12 +19,15 @@ export function HomePage() {
   const {
     categories,
     products,
+    reviews,
+    siteSettings,
     addToCart,
     setSearchQuery,
     showToast,
     openChat,
     submitInquiry,
   } = useStore();
+  const heroSlides = siteSettings.heroBanners;
   const activeCategories = [...categories]
     .filter((c) => c.active)
     .sort((a, b) => a.sortOrder - b.sortOrder);
@@ -41,11 +40,12 @@ export function HomePage() {
   const [inquiry, setInquiry] = useState({ name: "", phone: "", message: "" });
 
   useEffect(() => {
+    if (heroSlides.length <= 1) return;
     const timer = setInterval(() => {
-      setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length);
+      setActiveSlide((prev) => (prev + 1) % heroSlides.length);
     }, 4500);
     return () => clearInterval(timer);
-  }, []);
+  }, [heroSlides.length]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,14 +67,15 @@ export function HomePage() {
     setInquiry({ name: "", phone: "", message: "" });
   };
 
-  const slide = HERO_SLIDES[activeSlide];
+  const slide = heroSlides[activeSlide % Math.max(1, heroSlides.length)] || heroSlides[0];
 
   return (
     <div className="min-h-screen bg-[#0c0703] text-[#faf6ed]">
       {/* 1. Dynamic Hero Slider */}
+      {slide && (
       <section className="relative mx-auto max-w-7xl overflow-hidden sm:px-6 sm:pt-4">
         <div className="relative h-[220px] w-full overflow-hidden bg-[#120b05] sm:h-[340px] sm:rounded-2xl md:h-[400px] lg:h-[440px]">
-          {HERO_SLIDES.map((s, idx) => (
+          {heroSlides.map((s, idx) => (
             <div
               key={s.id}
               className={`absolute inset-0 transition-opacity duration-700 ${
@@ -119,7 +120,7 @@ export function HomePage() {
             type="button"
             onClick={() =>
               setActiveSlide(
-                (prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length
+                (prev) => (prev - 1 + heroSlides.length) % heroSlides.length
               )
             }
             aria-label="Previous slide"
@@ -130,7 +131,7 @@ export function HomePage() {
           <button
             type="button"
             onClick={() =>
-              setActiveSlide((prev) => (prev + 1) % HERO_SLIDES.length)
+              setActiveSlide((prev) => (prev + 1) % heroSlides.length)
             }
             aria-label="Next slide"
             className="hidden sm:flex absolute right-3 top-1/2 z-20 -translate-y-1/2 h-9 w-9 items-center justify-center rounded-full bg-black/50 text-[#f3c861] border border-[#e6b34c]/40 transition hover:bg-black/80"
@@ -140,7 +141,7 @@ export function HomePage() {
 
           {/* Pagination Dots */}
           <div className="absolute inset-x-0 bottom-3 z-20 flex items-center justify-center gap-2">
-            {HERO_SLIDES.map((s, idx) => (
+            {heroSlides.map((s, idx) => (
               <button
                 key={s.id}
                 type="button"
@@ -156,6 +157,7 @@ export function HomePage() {
           </div>
         </div>
       </section>
+      )}
 
       {/* 2. Search Bar */}
       <section className="mx-auto max-w-7xl px-3.5 pt-4 sm:px-6">
@@ -414,7 +416,7 @@ export function HomePage() {
           {/* Automatic Side-Scrolling Reviews Marquee */}
           <div className="no-scrollbar mt-6 overflow-x-auto pb-4">
             <div className="animate-reviews-marquee flex gap-4 sm:gap-5">
-              {[...CUSTOMER_REVIEWS, ...CUSTOMER_REVIEWS].map((rev, idx) => (
+              {[...reviews, ...reviews].map((rev, idx) => (
                 <article
                   key={`${rev.id}-${idx}`}
                   className="turiya-card-cream flex w-[82vw] max-w-[360px] shrink-0 flex-col justify-between rounded-2xl border border-[#e6b34c]/45 p-5 text-[#1a1005] shadow-xl sm:w-[360px] sm:p-6"
