@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { Mail, MapPin, MessageSquare, Phone } from "lucide-react";
+import { Mail, MapPin, MessageSquare } from "lucide-react";
 import { useStore } from "../context/StoreContext";
 
 export function Footer() {
@@ -177,10 +177,6 @@ export function Footer() {
               <li className="flex items-start gap-2.5">
                 <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-[#e6b34c]" />
                 <span>{siteSettings.footerAddress}</span>
-              </li>
-              <li className="flex items-center gap-2.5">
-                <Phone className="h-4 w-4 shrink-0 text-[#e6b34c]" />
-                <span>{siteSettings.phoneDisplay}</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Mail className="h-4 w-4 shrink-0 text-[#e6b34c]" />
