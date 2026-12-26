@@ -170,6 +170,7 @@ export function AdminPage() {
     updateProduct,
     deleteProduct,
     updateOrderStatus,
+    createTicket,
     updateTicketStatus,
     toggleCustomerActive,
     sendAdminReply,
@@ -208,6 +209,14 @@ export function AdminPage() {
   const [paySearch, setPaySearch] = useState("");
   const [supportFilterTab, setSupportFilterTab] = useState<string>("all");
   const [supportSearch, setSupportSearch] = useState("");
+  const [ticketModalOpen, setTicketModalOpen] = useState(false);
+  const [adminTicketForm, setAdminTicketForm] = useState({
+    customerName: "Priya Reddy",
+    category: "Order Related Help",
+    orderId: orders[0]?.id || "",
+    subject: "",
+    description: "",
+  });
   const [settingsTab, setSettingsTab] = useState<"banner" | "footer" | "social" | "policies" | "general">("banner");
 
   // Lock body scroll when mobile sidebar is open
@@ -2468,15 +2477,24 @@ export function AdminPage() {
                       </button>
                     ))}
                   </div>
-                  <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 sm:max-w-xs">
-                    <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
-                    <input
-                      type="text"
-                      value={supportSearch}
-                      onChange={(e) => setSupportSearch(e.target.value)}
-                      placeholder="Search tickets..."
-                      className="w-full bg-transparent text-xs focus:outline-none"
-                    />
+                  <div className="flex flex-1 items-center gap-2 sm:max-w-md">
+                    <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5">
+                      <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
+                      <input
+                        type="text"
+                        value={supportSearch}
+                        onChange={(e) => setSupportSearch(e.target.value)}
+                        placeholder="Search tickets..."
+                        className="w-full bg-transparent text-xs focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setTicketModalOpen(true)}
+                      className="gold-pill-gradient shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold text-[#1a0d04] shadow"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> Create Ticket
+                    </button>
                   </div>
                 </div>
 
@@ -3659,6 +3677,129 @@ export function AdminPage() {
           </div>
         </div>
       )}
+      {/* CREATE TICKET POPUP MODAL */}
+      {ticketModalOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 sm:p-5">
+          <div className="w-full max-w-lg rounded-3xl border-2 border-[#e6b34c]/60 bg-[#fffdf8] p-5 text-[#1f1206] shadow-2xl sm:p-6">
+            <div className="flex items-center justify-between border-b border-[#efe4cf] pb-3">
+              <h2 className="font-serif-luxury text-xl font-bold text-[#241305]">
+                Create Support Ticket
+              </h2>
+              <button
+                type="button"
+                onClick={() => setTicketModalOpen(false)}
+                className="rounded-full p-1.5 text-[#5c3a12] hover:bg-[#f0e3c8]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!adminTicketForm.subject.trim() || !adminTicketForm.description.trim()) return;
+                createTicket({
+                  customerName: adminTicketForm.customerName.trim() || "Priya Reddy",
+                  category: adminTicketForm.category,
+                  orderId: adminTicketForm.orderId || undefined,
+                  subject: adminTicketForm.subject.trim(),
+                  description: adminTicketForm.description.trim(),
+                });
+                setAdminTicketForm({
+                  customerName: "Priya Reddy",
+                  category: "Order Related Help",
+                  orderId: orders[0]?.id || "",
+                  subject: "",
+                  description: "",
+                });
+                setTicketModalOpen(false);
+              }}
+              className="mt-4 space-y-3"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input
+                  type="text"
+                  required
+                  value={adminTicketForm.customerName}
+                  onChange={(e) =>
+                    setAdminTicketForm({ ...adminTicketForm, customerName: e.target.value })
+                  }
+                  placeholder="Customer Name *"
+                  className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                />
+                <select
+                  value={adminTicketForm.category}
+                  onChange={(e) =>
+                    setAdminTicketForm({ ...adminTicketForm, category: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                >
+                  <option>Order Related Help</option>
+                  <option>Payment Related Help</option>
+                  <option>Delivery Issue</option>
+                  <option>Damaged Item</option>
+                  <option>Refund Status</option>
+                  <option>Product Query</option>
+                </select>
+              </div>
+
+              <select
+                value={adminTicketForm.orderId}
+                onChange={(e) =>
+                  setAdminTicketForm({ ...adminTicketForm, orderId: e.target.value })
+                }
+                className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+              >
+                <option value="">No Linked Order</option>
+                {orders.map((o) => (
+                  <option key={o.id} value={o.id}>
+                    {o.id} — {o.productName}
+                  </option>
+                ))}
+              </select>
+
+              <input
+                type="text"
+                required
+                value={adminTicketForm.subject}
+                onChange={(e) =>
+                  setAdminTicketForm({ ...adminTicketForm, subject: e.target.value })
+                }
+                placeholder="Ticket Subject *"
+                className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+              />
+
+              <textarea
+                rows={3}
+                required
+                value={adminTicketForm.description}
+                onChange={(e) =>
+                  setAdminTicketForm({ ...adminTicketForm, description: e.target.value })
+                }
+                placeholder="Issue description *"
+                className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+              />
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setTicketModalOpen(false)}
+                  className="flex-1 rounded-full border border-[#d6b67c] py-3 text-sm font-bold text-[#5c3a12]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="gold-pill-gradient flex-1 rounded-full py-3 text-sm font-bold text-[#1a0d04] shadow-lg"
+                >
+                  Create Ticket
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* ADD / EDIT COUPON POPUP MODAL */}
       {couponModalOpen && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 sm:p-5">
