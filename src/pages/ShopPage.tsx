@@ -130,61 +130,88 @@ export function ShopPage() {
           </h1>
         </div>
 
-        {/* Category Filter Pills */}
-        <div className="no-scrollbar mt-4 flex items-center gap-2.5 overflow-x-auto pb-1">
+        {/* Main Category Cards with Related Pics */}
+        <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
           <button
             type="button"
             onClick={() => handleSelectCat("all")}
-            className={`shrink-0 rounded-full px-5 py-2 text-xs font-bold transition sm:text-sm ${
+            className={`flex items-center gap-2.5 rounded-2xl border-2 p-2 text-left text-xs font-bold transition sm:text-sm ${
               selectedCat === "all"
-                ? "gold-pill-gradient text-[#1a1005] shadow"
-                : "border border-[#e6b34c]/50 bg-[#180f07] text-[#f3c861] hover:bg-[#e6b34c]/15"
+                ? "gold-pill-gradient border-[#fff2b2] text-[#1a1005] shadow"
+                : "border-[#e6b34c]/40 bg-[#180f07] text-[#f3c861] hover:border-[#e6b34c]"
             }`}
           >
-            All
+            <img
+              src="/images/story-purity.png"
+              alt="All Products"
+              className="h-10 w-10 shrink-0 rounded-xl bg-white object-cover"
+            />
+            <span>All</span>
           </button>
           {activeCategories.map((cat) => (
             <button
               key={cat.id}
               type="button"
               onClick={() => handleSelectCat(cat.id)}
-              className={`shrink-0 rounded-full px-5 py-2 text-xs font-bold transition sm:text-sm ${
+              className={`flex items-center gap-2.5 rounded-2xl border-2 p-2 text-left text-xs font-bold transition sm:text-sm ${
                 selectedCat === cat.id
-                  ? "gold-pill-gradient text-[#1a1005] shadow"
-                  : "border border-[#e6b34c]/50 bg-[#180f07] text-[#f3c861] hover:bg-[#e6b34c]/15"
+                  ? "gold-pill-gradient border-[#fff2b2] text-[#1a1005] shadow"
+                  : "border-[#e6b34c]/40 bg-[#180f07] text-[#f3c861] hover:border-[#e6b34c]"
               }`}
             >
-              {cat.name}
+              <img
+                src={cat.homeImage}
+                alt={cat.name}
+                className="h-10 w-10 shrink-0 rounded-xl bg-white object-contain p-0.5"
+              />
+              <span className="line-clamp-2 leading-tight">{cat.name}</span>
             </button>
           ))}
         </div>
 
-        {/* Subcategory Filter Pills (Dedicated Listing per Subcategory) */}
+        {/* Subcategory 3-Column Grid with Related Pics (123 / 456 / 789) */}
         {visibleSubcategories.length > 0 && (
-          <div className="no-scrollbar mt-2.5 flex items-center gap-2 overflow-x-auto pb-1">
+          <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6">
             <button
               type="button"
               onClick={() => handleSelectSub("all")}
-              className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+              className={`flex flex-col items-center justify-center rounded-2xl border-2 p-2 text-center text-xs font-bold transition ${
                 selectedSub === "all"
-                  ? "bg-[#faf6ed] text-[#1a1005]"
-                  : "border border-[#e6b34c]/30 bg-[#140c05] text-[#e9dcc4]"
+                  ? "border-[#f9de7a] bg-[#faf6ed] text-[#1a1005] shadow-md"
+                  : "border-[#e6b34c]/30 bg-[#140c05] text-[#e9dcc4] hover:border-[#e6b34c]"
               }`}
             >
-              All {activeCategories.find((c) => c.id === selectedCat)?.name}
+              <img
+                src={
+                  activeCategories.find((c) => c.id === selectedCat)
+                    ?.homeImage || "/images/prod-groceries.png"
+                }
+                alt="All"
+                className="h-12 w-12 rounded-xl bg-white object-contain p-0.5"
+              />
+              <span className="mt-1.5 line-clamp-1 text-[11px] leading-tight">
+                All {activeCategories.find((c) => c.id === selectedCat)?.name}
+              </span>
             </button>
             {visibleSubcategories.map((sub) => (
               <button
                 key={sub.id}
                 type="button"
                 onClick={() => handleSelectSub(sub.id)}
-                className={`shrink-0 rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                className={`flex flex-col items-center justify-center rounded-2xl border-2 p-2 text-center text-xs font-bold transition ${
                   selectedSub === sub.id
-                    ? "bg-[#faf6ed] text-[#1a1005] shadow"
-                    : "border border-[#e6b34c]/30 bg-[#140c05] text-[#e9dcc4] hover:border-[#e6b34c]"
+                    ? "border-[#f9de7a] bg-[#faf6ed] text-[#1a1005] shadow-md"
+                    : "border-[#e6b34c]/30 bg-[#140c05] text-[#e9dcc4] hover:border-[#e6b34c]"
                 }`}
               >
-                {sub.name}
+                <img
+                  src={sub.image}
+                  alt={sub.name}
+                  className="h-12 w-12 rounded-xl bg-white object-contain p-0.5"
+                />
+                <span className="mt-1.5 line-clamp-1 text-[11px] leading-tight">
+                  {sub.name}
+                </span>
               </button>
             ))}
           </div>
