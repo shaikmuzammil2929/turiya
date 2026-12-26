@@ -83,21 +83,30 @@ export function CategoriesPage() {
                     </div>
                   </Link>
 
-                  {/* Dynamic Subcategories Bar */}
+                  {/* Dynamic Subcategories 3-Column Grid with Related Pics (123 / 456 / 789) */}
                   {subs.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-2 border-t border-[#e6d7bd] bg-[#faf4e8] px-4 py-3 sm:px-6">
-                      <span className="text-[11px] font-bold uppercase tracking-wider text-[#8a5d19]">
-                        Subcategories:
-                      </span>
-                      {subs.map((sub) => (
-                        <Link
-                          key={sub.id}
-                          to={`/shop?cat=${cat.id}&sub=${sub.id}`}
-                          className="rounded-full border border-[#c98b18]/50 bg-white px-3.5 py-1 text-xs font-bold text-[#1a1005] transition hover:border-[#c98b18] hover:bg-[#fff3cc]"
-                        >
-                          {sub.name}
-                        </Link>
-                      ))}
+                    <div className="border-t border-[#e6d7bd] bg-[#faf4e8] p-3.5 sm:p-5">
+                      <p className="mb-2.5 text-[11px] font-bold uppercase tracking-wider text-[#8a5d19]">
+                        Explore {cat.name} Subcategories
+                      </p>
+                      <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
+                        {subs.map((sub) => (
+                          <Link
+                            key={sub.id}
+                            to={`/shop?cat=${cat.id}&sub=${sub.id}`}
+                            className="flex flex-col items-center rounded-xl border border-[#c98b18]/40 bg-white p-2 text-center text-[#1a1005] shadow-xs transition hover:-translate-y-0.5 hover:border-[#c98b18]"
+                          >
+                            <img
+                              src={sub.image}
+                              alt={sub.name}
+                              className="h-12 w-12 rounded-lg object-contain p-0.5 sm:h-14 sm:w-14"
+                            />
+                            <span className="mt-1.5 line-clamp-1 text-[11px] font-bold leading-tight sm:text-xs">
+                              {sub.name}
+                            </span>
+                          </Link>
+                        ))}
+                      </div>
                     </div>
                   )}
                 </div>

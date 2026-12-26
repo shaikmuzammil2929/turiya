@@ -1277,12 +1277,17 @@ export function AdminPage() {
                         </div>
                       </div>
                       {subs.length > 0 && (
-                        <div className="mt-3 flex flex-wrap gap-2 border-t border-[#f0e3c8] pt-3">
+                        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#f0e3c8] pt-3">
                           {subs.map((sub) => (
-                            <span
+                            <div
                               key={sub.id}
-                              className="inline-flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 text-xs font-semibold"
+                              className="flex flex-col items-center justify-between rounded-xl border border-[#d6b67c] bg-[#fbf4e4] p-2 text-center text-[11px] font-semibold"
                             >
+                              <img
+                                src={sub.image}
+                                alt={sub.name}
+                                className="h-10 w-10 rounded-lg bg-white object-contain p-0.5"
+                              />
                               <button
                                 type="button"
                                 onClick={() =>
@@ -1290,20 +1295,20 @@ export function AdminPage() {
                                     active: !sub.active,
                                   })
                                 }
-                                className={
+                                className={`mt-1 line-clamp-1 ${
                                   sub.active ? "text-[#241305]" : "line-through opacity-50"
-                                }
+                                }`}
                               >
                                 {sub.name}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => deleteSubcategory(sub.id)}
-                                className="text-rose-600"
+                                className="mt-0.5 text-[10px] font-bold text-rose-600"
                               >
-                                ×
+                                Remove
                               </button>
-                            </span>
+                            </div>
                           ))}
                         </div>
                       )}
@@ -1374,19 +1379,34 @@ export function AdminPage() {
                 </button>
               </div>
 
-              {/* Separate Subcategory Tabs (Kids / Women / Men for Clothing, etc.) */}
+              {/* 3-Column Subcategory Cards with Related Pics (123 / 456 / 789) */}
               {scopeSubs.length > 0 && (
-                <div className="no-scrollbar flex flex-wrap gap-2">
+                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4 md:grid-cols-5">
                   <button
                     type="button"
                     onClick={() => setMgmtSubFilter("all")}
-                    className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                    className={`flex flex-col items-center justify-center rounded-2xl border-2 p-2.5 text-center transition ${
                       mgmtSubFilter === "all"
-                        ? "bg-[#351e09] text-[#f9de7a]"
-                        : "border border-[#d6b67c] bg-white text-[#241305]"
+                        ? "border-[#c98b18] bg-[#351e09] text-[#f9de7a] shadow"
+                        : "border-[#d6b67c] bg-white text-[#241305]"
                     }`}
                   >
-                    All ({products.filter((p) => p.category === activeCatScope).length})
+                    <img
+                      src={
+                        categories.find((c) => c.id === activeCatScope)
+                          ?.homeImage || "/images/prod-groceries.png"
+                      }
+                      alt="All"
+                      className="h-12 w-12 rounded-xl bg-white object-contain p-1"
+                    />
+                    <span className="mt-1.5 text-[11px] font-bold leading-tight">
+                      All (
+                      {
+                        products.filter((p) => p.category === activeCatScope)
+                          .length
+                      }
+                      )
+                    </span>
                   </button>
                   {scopeSubs.map((sub) => {
                     const cnt = products.filter(
@@ -1394,18 +1414,26 @@ export function AdminPage() {
                         p.category === activeCatScope &&
                         p.subcategory === sub.id
                     ).length;
+                    const active = mgmtSubFilter === sub.id;
                     return (
                       <button
                         key={sub.id}
                         type="button"
                         onClick={() => setMgmtSubFilter(sub.id)}
-                        className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
-                          mgmtSubFilter === sub.id
-                            ? "bg-[#351e09] text-[#f9de7a] shadow"
-                            : "border border-[#d6b67c] bg-white text-[#241305]"
+                        className={`flex flex-col items-center justify-center rounded-2xl border-2 p-2.5 text-center transition ${
+                          active
+                            ? "border-[#c98b18] bg-[#351e09] text-[#f9de7a] shadow"
+                            : "border-[#d6b67c] bg-white text-[#241305] hover:border-[#c98b18]/60"
                         }`}
                       >
-                        {sub.name} ({cnt})
+                        <img
+                          src={sub.image}
+                          alt={sub.name}
+                          className="h-12 w-12 rounded-xl bg-white object-contain p-1"
+                        />
+                        <span className="mt-1.5 line-clamp-1 text-[11px] font-bold leading-tight">
+                          {sub.name} ({cnt})
+                        </span>
                       </button>
                     );
                   })}
