@@ -31,9 +31,11 @@ import {
   ShoppingCart,
   Star,
   Tag,
+  // Icons used in AdminPanel
   Trash2,
   TrendingUp,
   Truck,
+  Upload,
   UserCheck,
   Users,
   X,
@@ -108,6 +110,50 @@ const SALES_POINTS: Record<"Week" | "Month" | "Year", { label: string; value: nu
   ],
 };
 
+const PRESET_IMAGES = [
+  "/images/prod-groceries.png",
+  "/images/prod-ganesha.png",
+  "/images/prod-couple.png",
+  "/images/prod-saree.png",
+  "/images/prod-jars.png",
+  "/images/prod-kurta.png",
+  "/images/cat-groceries.png",
+  "/images/cat-wooden.png",
+  "/images/cat-clothing.png",
+];
+
+function compressImageFile(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxDim = 720;
+        let { width, height } = img;
+        if (width > maxDim || height > maxDim) {
+          if (width >= height) {
+            height = Math.round((height * maxDim) / width);
+            width = maxDim;
+          } else {
+            width = Math.round((width * maxDim) / height);
+            height = maxDim;
+          }
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        ctx?.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL("image/jpeg", 0.82));
+      };
+      img.onerror = () => resolve(String(reader.result));
+      img.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function AdminPage() {
   const navigate = useNavigate();
   const {
@@ -157,7 +203,31 @@ export function AdminPage() {
     };
   }, [sidebarOpen]);
 
+  // Past uploaded images library (persisted in localStorage)
+  const [pastUploads, setPastUploads] = useState<string[]>(() => {
+    try {
+      const saved = localStorage.getItem("turiya_admin_uploads");
+      return saved ? JSON.parse(saved) : PRESET_IMAGES;
+    } catch {
+      return PRESET_IMAGES;
+    }
+  });
+
+  const rememberUpload = (dataUrl: string) => {
+    setPastUploads((prev) => {
+      const next = [dataUrl, ...prev.filter((u) => u !== dataUrl)].slice(0, 24);
+      try {
+        localStorage.setItem("turiya_admin_uploads", JSON.stringify(next));
+      } catch {
+        // ignore quota
+      }
+      return next;
+    });
+  };
+
   // Category & Subcategory Forms
+  const [catModalOpen, setCatModalOpen] = useState(false);
+  const [editingCatId, setEditingCatId] = useState<string | null>(null);
   const [catForm, setCatForm] = useState({
     name: "",
     description: "",
@@ -166,16 +236,18 @@ export function AdminPage() {
   const [subForm, setSubForm] = useState({
     categoryId: categories[0]?.id || "groceries",
     name: "",
+    image: "/images/cat-clothing.png",
   });
 
-  // Product Form
+  // Product Modal & Form (Multiple Photos)
+  const [prodModalOpen, setProdModalOpen] = useState(false);
   const [editingProdId, setEditingProdId] = useState<string | null>(null);
   const [prodForm, setProdForm] = useState({
     name: "",
     description: "",
     category: categories[0]?.id || "groceries",
     subcategory: "essentials",
-    image: "/images/prod-groceries.png",
+    gallery: ["/images/prod-groceries.png"] as string[],
     mrp: 599,
     price: 499,
     stock: 25,
@@ -260,19 +332,31 @@ export function AdminPage() {
     if (id === "support") markAdminChatRead();
   };
 
-  const handleAddCategory = (e: React.FormEvent) => {
+  const handleSaveCategory = (e: React.FormEvent) => {
     e.preventDefault();
     if (!catForm.name.trim()) return;
-    addCategory({
-      name: catForm.name.trim(),
-      shortName: catForm.name.trim(),
-      description: catForm.description.trim() || "Turiya Curated Collection",
-      image: catForm.image,
-      homeImage: catForm.image,
-      active: true,
-      sortOrder: categories.length + 1,
-    });
+    if (editingCatId) {
+      updateCategory(editingCatId, {
+        name: catForm.name.trim(),
+        shortName: catForm.name.trim(),
+        description: catForm.description.trim() || "Turiya Curated Collection",
+        image: catForm.image,
+        homeImage: catForm.image,
+      });
+      setEditingCatId(null);
+    } else {
+      addCategory({
+        name: catForm.name.trim(),
+        shortName: catForm.name.trim(),
+        description: catForm.description.trim() || "Turiya Curated Collection",
+        image: catForm.image,
+        homeImage: catForm.image,
+        active: true,
+        sortOrder: categories.length + 1,
+      });
+    }
     setCatForm({ name: "", description: "", image: "/images/cat-groceries.png" });
+    setCatModalOpen(false);
   };
 
   const handleAddSubcategory = (e: React.FormEvent) => {
@@ -282,7 +366,7 @@ export function AdminPage() {
       categoryId: subForm.categoryId,
       name: subForm.name.trim(),
       description: `${subForm.name} collection`,
-      image: "/images/cat-clothing.png",
+      image: subForm.image,
       active: true,
       sortOrder: subcategories.length + 1,
     });
@@ -292,6 +376,7 @@ export function AdminPage() {
   const handleSaveProduct = (e: React.FormEvent) => {
     e.preventDefault();
     if (!prodForm.name.trim()) return;
+    const primaryImage = prodForm.gallery[0] || "/images/prod-groceries.png";
     const pct = Math.round(((prodForm.mrp - prodForm.price) / prodForm.mrp) * 100);
     const payload: Omit<Product, "id"> = {
       name: prodForm.name.trim(),
@@ -310,8 +395,8 @@ export function AdminPage() {
       sizeOrWeight: prodForm.sizeOrWeight,
       featured: prodForm.featured,
       active: prodForm.active,
-      image: prodForm.image,
-      gallery: [prodForm.image],
+      image: primaryImage,
+      gallery: prodForm.gallery.length ? prodForm.gallery : [primaryImage],
       description: prodForm.description.trim() || prodForm.name.trim(),
       dimensionsMaterial: `Brand: ${prodForm.brand} | Size/Weight: ${prodForm.sizeOrWeight}`,
       deliveryReturns: "Fast pan-India dispatch within 24 hours.",
@@ -333,10 +418,33 @@ export function AdminPage() {
       ...prodForm,
       name: "",
       description: "",
+      gallery: ["/images/prod-groceries.png"],
       mrp: 599,
       price: 499,
       stock: 25,
     });
+    setProdModalOpen(false);
+  };
+
+  const openNewProductModal = (defaultCategory?: string) => {
+    const cat = defaultCategory || categories[0]?.id || "groceries";
+    const firstSub = subcategories.find((s) => s.categoryId === cat)?.id || "";
+    setEditingProdId(null);
+    setProdForm({
+      name: "",
+      description: "",
+      category: cat,
+      subcategory: firstSub,
+      gallery: ["/images/prod-groceries.png"],
+      mrp: 599,
+      price: 499,
+      stock: 25,
+      sizeOrWeight: "1 Unit",
+      brand: "Turiya",
+      featured: true,
+      active: true,
+    });
+    setProdModalOpen(true);
   };
 
   const startEditProduct = (p: Product) => {
@@ -346,7 +454,7 @@ export function AdminPage() {
       description: p.description,
       category: p.category,
       subcategory: p.subcategory,
-      image: p.image,
+      gallery: p.gallery && p.gallery.length > 0 ? p.gallery : [p.image],
       mrp: p.mrp,
       price: p.price,
       stock: p.stock,
@@ -355,8 +463,7 @@ export function AdminPage() {
       featured: p.featured,
       active: p.active,
     });
-    setSection("products");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setProdModalOpen(true);
   };
 
   const handleReply = (e: React.FormEvent) => {
@@ -787,7 +894,10 @@ export function AdminPage() {
                     <div className="mt-3 grid grid-cols-3 gap-2.5">
                       <button
                         type="button"
-                        onClick={() => handleSelectSection("products")}
+                        onClick={() => {
+                          handleSelectSection("products");
+                          openNewProductModal();
+                        }}
                         className="flex flex-col items-center justify-center gap-1.5 rounded-2xl bg-[#fff8e6] p-3 text-center text-[#1f1206] shadow transition hover:scale-[1.03]"
                       >
                         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-600 text-white">
@@ -996,60 +1106,37 @@ export function AdminPage() {
 
           {/* 2. CATEGORIES & SUBCATEGORIES */}
           {section === "categories" && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <form
-                  onSubmit={handleAddCategory}
-                  className="space-y-3 rounded-2xl border border-[#d6b67c] bg-white p-5 shadow"
+            <div className="space-y-6 pb-20">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs font-semibold text-[#6d4f28]">
+                  Manage parent categories, upload photos, or add subcategories.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCatId(null);
+                    setCatForm({
+                      name: "",
+                      description: "",
+                      image: "/images/cat-groceries.png",
+                    });
+                    setCatModalOpen(true);
+                  }}
+                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
                 >
-                  <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
-                    Add Main Category
-                  </h2>
-                  <input
-                    type="text"
-                    required
-                    value={catForm.name}
-                    onChange={(e) =>
-                      setCatForm({ ...catForm, name: e.target.value })
-                    }
-                    placeholder="Category Name"
-                    className="w-full rounded-xl border border-[#dfd2bc] px-4 py-2.5 text-sm"
-                  />
-                  <input
-                    type="text"
-                    value={catForm.description}
-                    onChange={(e) =>
-                      setCatForm({ ...catForm, description: e.target.value })
-                    }
-                    placeholder="Description"
-                    className="w-full rounded-xl border border-[#dfd2bc] px-4 py-2.5 text-sm"
-                  />
-                  <select
-                    value={catForm.image}
-                    onChange={(e) =>
-                      setCatForm({ ...catForm, image: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-[#dfd2bc] px-4 py-2.5 text-sm"
-                  >
-                    <option value="/images/cat-groceries.png">Groceries Artwork</option>
-                    <option value="/images/cat-wooden.png">Wooden Craft Artwork</option>
-                    <option value="/images/cat-clothing.png">Clothing Artwork</option>
-                  </select>
-                  <button
-                    type="submit"
-                    className="gold-pill-gradient inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold text-[#1a0d04]"
-                  >
-                    <Plus className="h-4 w-4" /> Add Category
-                  </button>
-                </form>
+                  <Plus className="h-4 w-4" /> New Category
+                </button>
+              </div>
 
-                <form
-                  onSubmit={handleAddSubcategory}
-                  className="space-y-3 rounded-2xl border border-[#d6b67c] bg-white p-5 shadow"
-                >
-                  <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
-                    Add Subcategory (Syncs to Storefront)
-                  </h2>
+              {/* Add Subcategory Card */}
+              <form
+                onSubmit={handleAddSubcategory}
+                className="space-y-3 rounded-2xl border border-[#d6b67c] bg-white p-5 shadow"
+              >
+                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
+                  Add Subcategory (Syncs to Storefront)
+                </h2>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   <select
                     value={subForm.categoryId}
                     onChange={(e) =>
@@ -1079,8 +1166,8 @@ export function AdminPage() {
                   >
                     <Plus className="h-4 w-4" /> Add Subcategory
                   </button>
-                </form>
-              </div>
+                </div>
+              </form>
 
               <div className="space-y-3">
                 {categories.map((c) => {
@@ -1097,7 +1184,7 @@ export function AdminPage() {
                           <img
                             src={c.image}
                             alt={c.name}
-                            className="h-14 w-14 rounded-xl object-cover"
+                            className="h-14 w-14 rounded-xl border border-[#f0e3c8] object-cover"
                           />
                           <div>
                             <p className="font-bold text-[#241305]">{c.name}</p>
@@ -1106,7 +1193,7 @@ export function AdminPage() {
                             </p>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2 text-xs">
+                        <div className="flex flex-wrap items-center gap-2 text-xs">
                           <button
                             type="button"
                             onClick={() =>
@@ -1122,10 +1209,25 @@ export function AdminPage() {
                           </button>
                           <button
                             type="button"
-                            onClick={() => deleteCategory(c.id)}
-                            className="p-1.5 text-rose-600"
+                            onClick={() => {
+                              setEditingCatId(c.id);
+                              setCatForm({
+                                name: c.name,
+                                description: c.description,
+                                image: c.image,
+                              });
+                              setCatModalOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold text-[#8f5b12]"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <Pencil className="h-3.5 w-3.5" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => deleteCategory(c.id)}
+                            className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 font-bold text-rose-700 hover:bg-rose-200"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" /> Delete
                           </button>
                         </div>
                       </div>
@@ -1164,130 +1266,51 @@ export function AdminPage() {
                   );
                 })}
               </div>
+
+              {/* Floating Hanging + New Category Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCatId(null);
+                  setCatForm({
+                    name: "",
+                    description: "",
+                    image: "/images/cat-groceries.png",
+                  });
+                  setCatModalOpen(true);
+                }}
+                className="gold-pill-gradient fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#fff2b2] px-5 py-3.5 text-sm font-bold text-[#1a0d04] shadow-2xl transition hover:scale-105 active:scale-95"
+              >
+                <Plus className="h-5 w-5 stroke-[2.5]" /> New Category
+              </button>
             </div>
           )}
 
           {/* 3 & 11. PRODUCTS & CLOTHING MANAGEMENT */}
           {(section === "products" || section === "clothing") && (
-            <div className="space-y-6">
-              <form
-                onSubmit={handleSaveProduct}
-                className="grid grid-cols-1 gap-3 rounded-2xl border border-[#d6b67c] bg-white p-5 shadow sm:grid-cols-3"
-              >
-                <h2 className="font-serif-luxury text-lg font-bold text-[#241305] sm:col-span-3">
-                  {editingProdId
-                    ? "Edit Product"
-                    : section === "clothing"
-                    ? "Add Clothing Product (Kids / Women / Men)"
-                    : "Add New Product"}
-                </h2>
-                <input
-                  type="text"
-                  required
-                  value={prodForm.name}
-                  onChange={(e) =>
-                    setProdForm({ ...prodForm, name: e.target.value })
-                  }
-                  placeholder="Product Name"
-                  className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
-                />
-                <select
-                  value={section === "clothing" ? "clothing" : prodForm.category}
-                  onChange={(e) => {
-                    const cat = e.target.value;
-                    const firstSub =
-                      subcategories.find((s) => s.categoryId === cat)?.id || "";
-                    setProdForm({
-                      ...prodForm,
-                      category: cat,
-                      subcategory: firstSub,
-                    });
-                  }}
-                  className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  value={prodForm.subcategory}
-                  onChange={(e) =>
-                    setProdForm({ ...prodForm, subcategory: e.target.value })
-                  }
-                  className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
-                >
-                  {subcategories
-                    .filter(
-                      (s) =>
-                        s.categoryId ===
-                        (section === "clothing" ? "clothing" : prodForm.category)
-                    )
-                    .map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.name}
-                      </option>
-                    ))}
-                </select>
-                <input
-                  type="number"
-                  value={prodForm.mrp}
-                  onChange={(e) =>
-                    setProdForm({ ...prodForm, mrp: Number(e.target.value) })
-                  }
-                  placeholder="MRP"
-                  className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  type="number"
-                  value={prodForm.price}
-                  onChange={(e) =>
-                    setProdForm({ ...prodForm, price: Number(e.target.value) })
-                  }
-                  placeholder="Selling Price"
-                  className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
-                />
-                <input
-                  type="number"
-                  value={prodForm.stock}
-                  onChange={(e) =>
-                    setProdForm({ ...prodForm, stock: Number(e.target.value) })
-                  }
-                  placeholder="Stock"
-                  className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
-                />
-                <select
-                  value={prodForm.image}
-                  onChange={(e) =>
-                    setProdForm({ ...prodForm, image: e.target.value })
-                  }
-                  className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
-                >
-                  <option value="/images/prod-groceries.png">Groceries Image</option>
-                  <option value="/images/prod-ganesha.png">Ganesha Idol Image</option>
-                  <option value="/images/prod-couple.png">Couple Doll Image</option>
-                  <option value="/images/prod-saree.png">Saree Image</option>
-                  <option value="/images/prod-jars.png">Wooden Jars Image</option>
-                  <option value="/images/prod-kurta.png">Kurta Set Image</option>
-                </select>
-                <input
-                  type="text"
-                  value={prodForm.sizeOrWeight}
-                  onChange={(e) =>
-                    setProdForm({ ...prodForm, sizeOrWeight: e.target.value })
-                  }
-                  placeholder="Size / Weight"
-                  className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
-                />
+            <div className="space-y-4 pb-20">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs font-semibold text-[#6d4f28]">
+                  Showing{" "}
+                  {
+                    products.filter((p) =>
+                      section === "clothing" ? p.category === "clothing" : true
+                    ).length
+                  }{" "}
+                  products • Tap New Product to add with multiple photos
+                </p>
                 <button
-                  type="submit"
-                  className="gold-pill-gradient inline-flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold text-[#1a0d04]"
+                  type="button"
+                  onClick={() =>
+                    openNewProductModal(
+                      section === "clothing" ? "clothing" : undefined
+                    )
+                  }
+                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
                 >
-                  <Plus className="h-4 w-4" />
-                  {editingProdId ? "Update Product" : "Add Product"}
+                  <Plus className="h-4 w-4" /> New Product
                 </button>
-              </form>
+              </div>
 
               <div className="space-y-2.5">
                 {products
@@ -1303,13 +1326,14 @@ export function AdminPage() {
                         <img
                           src={p.image}
                           alt={p.name}
-                          className="h-12 w-12 rounded-xl border border-[#f0e3c8] object-contain p-1"
+                          className="h-14 w-14 rounded-xl border border-[#f0e3c8] object-contain p-1"
                         />
                         <div>
                           <p className="font-bold text-[#241305]">{p.name}</p>
                           <p className="text-[#6d4f28]">
                             {p.category} → {p.subcategory} • ₹{p.price} (MRP ₹
-                            {p.mrp}) • Stock: {p.stock}
+                            {p.mrp}) • Stock: {p.stock} •{" "}
+                            {p.gallery?.length || 1} photo(s)
                           </p>
                         </div>
                       </div>
@@ -1343,21 +1367,34 @@ export function AdminPage() {
                         <button
                           type="button"
                           onClick={() => startEditProduct(p)}
-                          className="p-1.5 text-[#8f5b12]"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold text-[#8f5b12]"
                         >
-                          <Pencil className="h-4 w-4" />
+                          <Pencil className="h-3.5 w-3.5" /> Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => deleteProduct(p.id)}
-                          className="p-1.5 text-rose-600"
+                          className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 font-bold text-rose-700"
                         >
-                          <Trash2 className="h-4 w-4" />
+                          <Trash2 className="h-3.5 w-3.5" /> Delete
                         </button>
                       </div>
                     </div>
                   ))}
               </div>
+
+              {/* Floating Hanging + New Product Button */}
+              <button
+                type="button"
+                onClick={() =>
+                  openNewProductModal(
+                    section === "clothing" ? "clothing" : undefined
+                  )
+                }
+                className="gold-pill-gradient fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#fff2b2] px-5 py-3.5 text-sm font-bold text-[#1a0d04] shadow-2xl transition hover:scale-105 active:scale-95"
+              >
+                <Plus className="h-5 w-5 stroke-[2.5]" /> New Product
+              </button>
             </div>
           )}
 
@@ -1912,6 +1949,442 @@ export function AdminPage() {
           )}
         </main>
       </div>
+
+      {/* NEW / EDIT PRODUCT MODAL (Multiple Photo Upload + Past Uploaded Pics) */}
+      {prodModalOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 sm:p-5">
+          <div className="max-h-[92dvh] w-full max-w-2xl overflow-y-auto rounded-3xl border-2 border-[#e6b34c]/60 bg-[#fffdf8] p-5 text-[#1f1206] shadow-2xl sm:p-7">
+            <div className="flex items-center justify-between border-b border-[#efe4cf] pb-3">
+              <h2 className="font-serif-luxury text-xl font-bold text-[#241305]">
+                {editingProdId ? "Edit Product" : "Add New Product"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setProdModalOpen(false)}
+                className="rounded-full p-1.5 text-[#5c3a12] hover:bg-[#f0e3c8]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProduct} className="mt-4 space-y-4">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="block text-xs font-bold text-[#5c3a12]">
+                    Product Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={prodForm.name}
+                    onChange={(e) =>
+                      setProdForm({ ...prodForm, name: e.target.value })
+                    }
+                    placeholder="Enter product name"
+                    className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#5c3a12]">
+                    Brand
+                  </label>
+                  <input
+                    type="text"
+                    value={prodForm.brand}
+                    onChange={(e) =>
+                      setProdForm({ ...prodForm, brand: e.target.value })
+                    }
+                    placeholder="Turiya"
+                    className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#5c3a12]">
+                    Main Category
+                  </label>
+                  <select
+                    value={prodForm.category}
+                    onChange={(e) => {
+                      const cat = e.target.value;
+                      const firstSub =
+                        subcategories.find((s) => s.categoryId === cat)?.id || "";
+                      setProdForm({
+                        ...prodForm,
+                        category: cat,
+                        subcategory: firstSub,
+                      });
+                    }}
+                    className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#5c3a12]">
+                    Subcategory
+                  </label>
+                  <select
+                    value={prodForm.subcategory}
+                    onChange={(e) =>
+                      setProdForm({ ...prodForm, subcategory: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                  >
+                    {subcategories
+                      .filter((s) => s.categoryId === prodForm.category)
+                      .map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div>
+                  <label className="block text-xs font-bold text-[#5c3a12]">
+                    Original Price (MRP)
+                  </label>
+                  <input
+                    type="number"
+                    value={prodForm.mrp}
+                    onChange={(e) =>
+                      setProdForm({ ...prodForm, mrp: Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#5c3a12]">
+                    Selling Price
+                  </label>
+                  <input
+                    type="number"
+                    value={prodForm.price}
+                    onChange={(e) =>
+                      setProdForm({ ...prodForm, price: Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#5c3a12]">
+                    Stock Qty
+                  </label>
+                  <input
+                    type="number"
+                    value={prodForm.stock}
+                    onChange={(e) =>
+                      setProdForm({ ...prodForm, stock: Number(e.target.value) })
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-[#5c3a12]">
+                    Size / Weight
+                  </label>
+                  <input
+                    type="text"
+                    value={prodForm.sizeOrWeight}
+                    onChange={(e) =>
+                      setProdForm({ ...prodForm, sizeOrWeight: e.target.value })
+                    }
+                    className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2 text-sm"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#5c3a12]">
+                  Product Description
+                </label>
+                <textarea
+                  rows={2}
+                  value={prodForm.description}
+                  onChange={(e) =>
+                    setProdForm({ ...prodForm, description: e.target.value })
+                  }
+                  placeholder="Describe material, craftsmanship, or ingredients..."
+                  className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2 text-sm"
+                />
+              </div>
+
+              {/* Multiple Photo Upload */}
+              <div className="rounded-2xl border border-[#e6d7bd] bg-[#fbf4e4] p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#241305]">
+                    Product Photos ({prodForm.gallery.length} selected)
+                  </span>
+                  <label className="gold-pill-gradient inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold text-[#1a0d04] shadow">
+                    <Upload className="h-3.5 w-3.5" /> Upload Multiple Photos
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      className="hidden"
+                      onChange={async (e) => {
+                        const files = Array.from(e.target.files || []);
+                        if (files.length === 0) return;
+                        const urls = await Promise.all(
+                          files.map((f) => compressImageFile(f))
+                        );
+                        urls.forEach(rememberUpload);
+                        setProdForm((prev) => ({
+                          ...prev,
+                          gallery: [...prev.gallery, ...urls],
+                        }));
+                        showToast(`${urls.length} photo(s) uploaded!`);
+                      }}
+                    />
+                  </label>
+                </div>
+
+                {/* Selected Photos Preview */}
+                <div className="mt-3 flex flex-wrap gap-2.5">
+                  {prodForm.gallery.map((imgUrl, idx) => (
+                    <div
+                      key={`${imgUrl}-${idx}`}
+                      className="relative h-16 w-16 overflow-hidden rounded-xl border-2 border-[#c98b18] bg-white p-0.5"
+                    >
+                      <img
+                        src={imgUrl}
+                        alt={`Selected ${idx + 1}`}
+                        className="h-full w-full object-contain"
+                      />
+                      {idx === 0 && (
+                        <span className="absolute bottom-0 inset-x-0 bg-[#1a0d04]/80 text-center text-[9px] font-bold text-[#f9de7a]">
+                          Main
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setProdForm((prev) => ({
+                            ...prev,
+                            gallery: prev.gallery.filter((_, i) => i !== idx),
+                          }))
+                        }
+                        className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-600 text-[10px] font-bold text-white"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Past Uploaded Pics Gallery */}
+                <p className="mt-4 text-[11px] font-bold uppercase tracking-wider text-[#6d4f28]">
+                  Past Uploaded Pics (Tap to add/select)
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {pastUploads.map((url, idx) => {
+                    const isPicked = prodForm.gallery.includes(url);
+                    return (
+                      <button
+                        key={`past-prod-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          if (!isPicked) {
+                            setProdForm((prev) => ({
+                              ...prev,
+                              gallery: [...prev.gallery, url],
+                            }));
+                          }
+                        }}
+                        className={`h-12 w-12 overflow-hidden rounded-lg border-2 bg-white p-0.5 transition ${
+                          isPicked
+                            ? "border-emerald-600 ring-2 ring-emerald-400/50"
+                            : "border-[#dfd2bc] hover:border-[#c98b18]"
+                        }`}
+                      >
+                        <img
+                          src={url}
+                          alt={`Past upload ${idx + 1}`}
+                          className="h-full w-full object-contain"
+                        />
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-4 text-xs font-bold">
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={prodForm.featured}
+                    onChange={(e) =>
+                      setProdForm({ ...prodForm, featured: e.target.checked })
+                    }
+                  />
+                  Featured on Home Page
+                </label>
+                <label className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={prodForm.active}
+                    onChange={(e) =>
+                      setProdForm({ ...prodForm, active: e.target.checked })
+                    }
+                  />
+                  Active in Storefront
+                </label>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setProdModalOpen(false)}
+                  className="flex-1 rounded-full border border-[#d6b67c] py-3 text-sm font-bold text-[#5c3a12]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="gold-pill-gradient flex-1 rounded-full py-3 text-sm font-bold text-[#1a0d04] shadow-lg"
+                >
+                  {editingProdId ? "Update Product" : "Save New Product"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* NEW / EDIT CATEGORY MODAL (Photo Upload + Past Uploaded Pics) */}
+      {catModalOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 sm:p-5">
+          <div className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl border-2 border-[#e6b34c]/60 bg-[#fffdf8] p-5 text-[#1f1206] shadow-2xl sm:p-6">
+            <div className="flex items-center justify-between border-b border-[#efe4cf] pb-3">
+              <h2 className="font-serif-luxury text-xl font-bold text-[#241305]">
+                {editingCatId ? "Edit Category" : "Add New Category"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCatModalOpen(false)}
+                className="rounded-full p-1.5 text-[#5c3a12] hover:bg-[#f0e3c8]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveCategory} className="mt-4 space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[#5c3a12]">
+                  Category Name *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={catForm.name}
+                  onChange={(e) =>
+                    setCatForm({ ...catForm, name: e.target.value })
+                  }
+                  placeholder="e.g., Handcrafted Pottery"
+                  className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#5c3a12]">
+                  Description
+                </label>
+                <input
+                  type="text"
+                  value={catForm.description}
+                  onChange={(e) =>
+                    setCatForm({ ...catForm, description: e.target.value })
+                  }
+                  placeholder="Short description shown on Categories page"
+                  className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                />
+              </div>
+
+              {/* Category Photo Upload + Past Uploaded Pics */}
+              <div className="rounded-2xl border border-[#e6d7bd] bg-[#fbf4e4] p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-[#241305]">
+                    Category Photo
+                  </span>
+                  <label className="gold-pill-gradient inline-flex cursor-pointer items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold text-[#1a0d04] shadow">
+                    <Upload className="h-3.5 w-3.5" /> Upload Photo
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        const url = await compressImageFile(file);
+                        rememberUpload(url);
+                        setCatForm((prev) => ({ ...prev, image: url }));
+                        showToast("Category photo uploaded!");
+                      }}
+                    />
+                  </label>
+                </div>
+
+                <div className="mt-3 flex items-center gap-3">
+                  <img
+                    src={catForm.image}
+                    alt="Selected category"
+                    className="h-16 w-24 rounded-xl border-2 border-[#c98b18] bg-white object-cover"
+                  />
+                  <span className="text-xs text-[#6d4f28]">
+                    Selected category cover
+                  </span>
+                </div>
+
+                <p className="mt-3 text-[11px] font-bold uppercase tracking-wider text-[#6d4f28]">
+                  Past Uploaded Pics
+                </p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {pastUploads.map((url, idx) => (
+                    <button
+                      key={`past-cat-${idx}`}
+                      type="button"
+                      onClick={() => setCatForm({ ...catForm, image: url })}
+                      className={`h-12 w-12 overflow-hidden rounded-lg border-2 bg-white p-0.5 ${
+                        catForm.image === url
+                          ? "border-emerald-600 ring-2 ring-emerald-400/50"
+                          : "border-[#dfd2bc]"
+                      }`}
+                    >
+                      <img
+                        src={url}
+                        alt={`Past category ${idx + 1}`}
+                        className="h-full w-full object-contain"
+                      />
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCatModalOpen(false)}
+                  className="flex-1 rounded-full border border-[#d6b67c] py-3 text-sm font-bold text-[#5c3a12]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="gold-pill-gradient flex-1 rounded-full py-3 text-sm font-bold text-[#1a0d04] shadow-lg"
+                >
+                  {editingCatId ? "Update Category" : "Save Category"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
