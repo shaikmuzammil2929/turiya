@@ -2050,12 +2050,187 @@ export function AdminPage() {
                 ))}
               </div>
 
-              {/* Category Revenue Breakdown (Grand Dark-Gold Card) */}
+              {/* Grand Interactive Revenue Trend Graph */}
+              <div className="rounded-3xl border-2 border-[#d9a74a]/70 bg-gradient-to-br from-[#351e09] via-[#1f1004] to-[#120902] p-4 text-white shadow-xl sm:p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="flex items-center gap-2 font-serif-luxury text-lg font-bold text-[#f9de7a]">
+                      <TrendingUp className="h-5 w-5" /> Revenue &amp; Sales Growth
+                      Graph
+                    </h2>
+                    <p className="text-[11px] text-[#d9ccb4]">
+                      Interactive {salesPeriod.toLowerCase()} performance curve
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1 rounded-full bg-[#120802] p-1 text-xs">
+                    {(["Week", "Month", "Year"] as const).map((period) => (
+                      <button
+                        key={period}
+                        type="button"
+                        onClick={() => setSalesPeriod(period)}
+                        className={`rounded-full px-3 py-1 font-bold transition ${
+                          salesPeriod === period
+                            ? "bg-[#f3c861] text-[#1a0d04]"
+                            : "text-[#d9ccb4] hover:text-white"
+                        }`}
+                      >
+                        {period}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-4 rounded-2xl border border-[#e6b34c]/25 bg-[#120802]/80 p-3 sm:p-4">
+                  <svg
+                    viewBox={`0 0 ${chartW} ${chartH + 16}`}
+                    className="h-48 w-full overflow-visible sm:h-56"
+                  >
+                    <defs>
+                      <linearGradient
+                        id="reportsAreaGrad"
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                      >
+                        <stop
+                          offset="0%"
+                          stopColor="#ffe175"
+                          stopOpacity="0.5"
+                        />
+                        <stop
+                          offset="100%"
+                          stopColor="#ffe175"
+                          stopOpacity="0.02"
+                        />
+                      </linearGradient>
+                    </defs>
+                    {[0.25, 0.5, 0.75].map((r) => (
+                      <line
+                        key={r}
+                        x1={10}
+                        y1={chartH * r}
+                        x2={chartW - 10}
+                        y2={chartH * r}
+                        stroke="#e6b34c"
+                        strokeOpacity="0.16"
+                        strokeDasharray="4 4"
+                      />
+                    ))}
+                    <path d={areaPath} fill="url(#reportsAreaGrad)" />
+                    <path
+                      d={linePath}
+                      fill="none"
+                      stroke="#ffe175"
+                      strokeWidth="3.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                    {coords.map((pt) => (
+                      <g key={`rep-${pt.label}`}>
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r={5}
+                          fill="#fff3b8"
+                          stroke="#c98b18"
+                          strokeWidth="2.2"
+                        />
+                        <text
+                          x={pt.x}
+                          y={pt.y - 10}
+                          textAnchor="middle"
+                          fill="#f9de7a"
+                          fontSize="9.5"
+                          fontWeight="bold"
+                        >
+                          ₹{Math.round(pt.value / 1000)}k
+                        </text>
+                        <text
+                          x={pt.x}
+                          y={chartH + 4}
+                          textAnchor="middle"
+                          fill="#e8d5b0"
+                          fontSize="11"
+                        >
+                          {pt.label}
+                        </text>
+                      </g>
+                    ))}
+                  </svg>
+                </div>
+              </div>
+
+              {/* Category Revenue Donut Chart + Breakdown (Grand Dark-Gold Card) */}
               <div className="rounded-3xl border-2 border-[#d9a74a]/70 bg-gradient-to-br from-[#351e09] via-[#1f1004] to-[#120902] p-5 text-white shadow-xl">
                 <h2 className="font-serif-luxury text-lg font-bold text-[#f9de7a]">
                   Category Revenue &amp; Performance Breakdown
                 </h2>
-                <div className="mt-4 space-y-4">
+                <div className="mt-4 grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
+                  {/* Donut Chart */}
+                  <div className="flex flex-col items-center justify-center lg:col-span-4">
+                    {(() => {
+                      const colors = ["#f9de7a", "#34d399", "#f472b6", "#60a5fa"];
+                      const radius = 56;
+                      const circumference = 2 * Math.PI * radius;
+                      let offsetAcc = 0;
+                      return (
+                        <div className="relative flex h-44 w-44 items-center justify-center">
+                          <svg
+                            viewBox="0 0 150 150"
+                            className="h-full w-full -rotate-90"
+                          >
+                            <circle
+                              cx="75"
+                              cy="75"
+                              r={radius}
+                              fill="transparent"
+                              stroke="#2b1808"
+                              strokeWidth="18"
+                            />
+                            {categories.map((c, idx) => {
+                              const rev = orders
+                                .filter(
+                                  (o) =>
+                                    o.category === c.id &&
+                                    o.status !== "Cancelled"
+                                )
+                                .reduce((s, o) => s + o.price, 0);
+                              const share = rev / Math.max(1, totalRevenue);
+                              const dash = share * circumference;
+                              const strokeDashoffset = -offsetAcc;
+                              offsetAcc += dash;
+                              return (
+                                <circle
+                                  key={c.id}
+                                  cx="75"
+                                  cy="75"
+                                  r={radius}
+                                  fill="transparent"
+                                  stroke={colors[idx % colors.length]}
+                                  strokeWidth="18"
+                                  strokeDasharray={`${dash} ${circumference}`}
+                                  strokeDashoffset={strokeDashoffset}
+                                  strokeLinecap="butt"
+                                />
+                              );
+                            })}
+                          </svg>
+                          <div className="absolute text-center">
+                            <p className="text-[10px] uppercase tracking-wider text-[#d9ccb4]">
+                              Total
+                            </p>
+                            <p className="font-serif-luxury text-lg font-bold text-[#f9de7a]">
+                              ₹{totalRevenue.toLocaleString("en-IN")}
+                            </p>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Category Bars */}
+                  <div className="space-y-3 lg:col-span-8">
                   {categories.map((c) => {
                     const count = products.filter(
                       (p) => p.category === c.id
@@ -2103,6 +2278,7 @@ export function AdminPage() {
                       </div>
                     );
                   })}
+                  </div>
                 </div>
               </div>
 
