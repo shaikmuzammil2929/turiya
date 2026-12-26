@@ -270,6 +270,7 @@ export function AdminPage() {
   const [newCoupon, setNewCoupon] = useState({ code: "", discount: "", minOrder: 499 });
 
   // Reviews Modal / Form
+  const [reviewModalOpen, setReviewModalOpen] = useState(false);
   const [editingReviewId, setEditingReviewId] = useState<string | null>(null);
   const [reviewForm, setReviewForm] = useState({
     name: "",
@@ -279,13 +280,17 @@ export function AdminPage() {
     quote: "",
   });
 
-  // Staff RBAC Form
+  // Staff RBAC Modal & Form
+  const [staffModalOpen, setStaffModalOpen] = useState(false);
   const [staffForm, setStaffForm] = useState({
     name: "",
     email: "",
     role: "Support Lead",
     permissions: ["dashboard", "orders", "support", "reviews"] as string[],
   });
+
+  // Policy inline editing state
+  const [editingPolicyKey, setEditingPolicyKey] = useState<string | null>(null);
 
   // Website Settings Banner Form
   const [editingBannerId, setEditingBannerId] = useState<string | null>(null);
@@ -1811,107 +1816,31 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* 13. RATINGS & REVIEWS (EDIT, DELETE, ADD NEW) */}
+          {/* 13. RATINGS & REVIEWS (HANGING BUTTON + POPUP MODAL) */}
           {section === "reviews" && (
-            <div className="space-y-5">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!reviewForm.name.trim() || !reviewForm.quote.trim()) return;
-                  if (editingReviewId) {
-                    updateReview(editingReviewId, {
-                      name: reviewForm.name.trim(),
-                      initial: reviewForm.name.trim()[0].toUpperCase(),
-                      city: reviewForm.city.trim() || "India",
-                      product: reviewForm.product.trim(),
-                      rating: Number(reviewForm.rating),
-                      quote: reviewForm.quote.trim(),
-                    });
-                    setEditingReviewId(null);
-                  } else {
-                    addReview({
-                      name: reviewForm.name.trim(),
-                      initial: reviewForm.name.trim()[0].toUpperCase(),
-                      city: reviewForm.city.trim() || "India",
-                      product: reviewForm.product.trim(),
-                      rating: Number(reviewForm.rating),
-                      quote: reviewForm.quote.trim(),
-                    });
-                  }
-                  setReviewForm({
-                    name: "",
-                    city: "",
-                    product: "Etikoppaka Ganesha Idol",
-                    rating: 5,
-                    quote: "",
-                  });
-                }}
-                className="grid grid-cols-1 gap-3 rounded-2xl border border-[#d6b67c] bg-white p-5 shadow sm:grid-cols-4"
-              >
-                <h2 className="font-serif-luxury text-lg font-bold text-[#241305] sm:col-span-4">
-                  {editingReviewId ? "Edit Review" : "Add / Upload New Review"}
-                </h2>
-                <input
-                  type="text"
-                  required
-                  value={reviewForm.name}
-                  onChange={(e) =>
-                    setReviewForm({ ...reviewForm, name: e.target.value })
-                  }
-                  placeholder="Customer Name"
-                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
-                />
-                <input
-                  type="text"
-                  value={reviewForm.city}
-                  onChange={(e) =>
-                    setReviewForm({ ...reviewForm, city: e.target.value })
-                  }
-                  placeholder="City"
-                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
-                />
-                <input
-                  type="text"
-                  value={reviewForm.product}
-                  onChange={(e) =>
-                    setReviewForm({ ...reviewForm, product: e.target.value })
-                  }
-                  placeholder="Product Name"
-                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
-                />
-                <select
-                  value={reviewForm.rating}
-                  onChange={(e) =>
-                    setReviewForm({
-                      ...reviewForm,
-                      rating: Number(e.target.value),
-                    })
-                  }
-                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
-                >
-                  {[5, 4, 3, 2, 1].map((n) => (
-                    <option key={n} value={n}>
-                      {n} Stars
-                    </option>
-                  ))}
-                </select>
-                <textarea
-                  rows={2}
-                  required
-                  value={reviewForm.quote}
-                  onChange={(e) =>
-                    setReviewForm({ ...reviewForm, quote: e.target.value })
-                  }
-                  placeholder="Customer review text..."
-                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm sm:col-span-3"
-                />
+            <div className="space-y-4 pb-20">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs font-semibold text-[#6d4f28]">
+                  Showing {reviews.length} customer reviews synced to Home Page
+                </p>
                 <button
-                  type="submit"
-                  className="gold-pill-gradient rounded-xl py-2.5 text-sm font-bold text-[#1a0d04]"
+                  type="button"
+                  onClick={() => {
+                    setEditingReviewId(null);
+                    setReviewForm({
+                      name: "",
+                      city: "",
+                      product: "Etikoppaka Ganesha Idol",
+                      rating: 5,
+                      quote: "",
+                    });
+                    setReviewModalOpen(true);
+                  }}
+                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
                 >
-                  {editingReviewId ? "Update Review" : "+ Upload Review"}
+                  <Plus className="h-4 w-4" /> Add New Review
                 </button>
-              </form>
+              </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {reviews.map((r: ReviewItem) => (
@@ -1947,6 +1876,7 @@ export function AdminPage() {
                             rating: r.rating,
                             quote: r.quote,
                           });
+                          setReviewModalOpen(true);
                         }}
                         className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold text-[#8f5b12]"
                       >
@@ -1963,142 +1893,178 @@ export function AdminPage() {
                   </div>
                 ))}
               </div>
-            </div>
-          )}
 
-          {/* 15. REPORTS & ANALYTICS */}
-          {section === "reports" && (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              {categories.map((c) => {
-                const count = products.filter(
-                  (p) => p.category === c.id
-                ).length;
-                const rev = orders
-                  .filter(
-                    (o) => o.category === c.id && o.status !== "Cancelled"
-                  )
-                  .reduce((s, o) => s + o.price, 0);
-                return (
-                  <div
-                    key={c.id}
-                    className="rounded-2xl border border-[#d6b67c] bg-white p-5 shadow-xs"
-                  >
-                    <p className="font-serif-luxury text-lg font-bold text-[#241305]">
-                      {c.name}
-                    </p>
-                    <p className="mt-2 text-xs text-[#6d4f28]">
-                      Products: <strong>{count}</strong>
-                    </p>
-                    <p className="mt-1 text-base font-bold text-emerald-700">
-                      Revenue: ₹{rev.toLocaleString("en-IN")}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-
-          {/* 16. STAFF MANAGEMENT (CREATE STAFF + ROLE-BASED ACCESS) */}
-          {section === "staff" && (
-            <div className="space-y-6">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!staffForm.name.trim()) return;
-                  addStaff({
-                    name: staffForm.name.trim(),
-                    email: staffForm.email.trim() || "staff@turiya.in",
-                    role: staffForm.role,
-                    permissions: staffForm.permissions,
-                    active: true,
-                  });
-                  setStaffForm({
+              {/* Hanging + Add New Review Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingReviewId(null);
+                  setReviewForm({
                     name: "",
-                    email: "",
-                    role: "Support Lead",
-                    permissions: ["dashboard", "orders", "support", "reviews"],
+                    city: "",
+                    product: "Etikoppaka Ganesha Idol",
+                    rating: 5,
+                    quote: "",
                   });
+                  setReviewModalOpen(true);
                 }}
-                className="space-y-4 rounded-2xl border border-[#d6b67c] bg-white p-5 shadow"
+                className="gold-pill-gradient fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#fff2b2] px-5 py-3.5 text-sm font-bold text-[#1a0d04] shadow-2xl transition hover:scale-105 active:scale-95"
               >
-                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
-                  Create Staff &amp; Assign Role-Based Access
-                </h2>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <input
-                    type="text"
-                    required
-                    value={staffForm.name}
-                    onChange={(e) =>
-                      setStaffForm({ ...staffForm, name: e.target.value })
-                    }
-                    placeholder="Staff Full Name"
-                    className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
-                  />
-                  <input
-                    type="email"
-                    value={staffForm.email}
-                    onChange={(e) =>
-                      setStaffForm({ ...staffForm, email: e.target.value })
-                    }
-                    placeholder="Staff Email"
-                    className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
-                  />
-                  <select
-                    value={staffForm.role}
-                    onChange={(e) =>
-                      setStaffForm({ ...staffForm, role: e.target.value })
-                    }
-                    className="rounded-xl border border-[#dfd2bc] px-3.5 py-2.5 text-sm"
+                <Plus className="h-5 w-5 stroke-[2.5]" /> Add New Review
+              </button>
+            </div>
+          )}
+
+          {/* 15. REPORTS & ANALYTICS (GRAND LOOK) */}
+          {section === "reports" && (
+            <div className="space-y-6">
+              {/* Top 4 Espresso-Gold Executive KPI Cards */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  {
+                    label: "Gross Revenue",
+                    val: `₹${totalRevenue.toLocaleString("en-IN")}`,
+                    sub: "+18% this month",
+                  },
+                  {
+                    label: "Avg. Order Value",
+                    val: `₹${Math.round(
+                      totalRevenue / Math.max(1, orders.length)
+                    ).toLocaleString("en-IN")}`,
+                    sub: `${orders.length} total orders`,
+                  },
+                  {
+                    label: "Fulfillment Rate",
+                    val: `${Math.round(
+                      ((orders.length -
+                        orders.filter((o) => o.status === "Cancelled").length) /
+                        Math.max(1, orders.length)) *
+                        100
+                    )}%`,
+                    sub: "On-time delivery",
+                  },
+                  {
+                    label: "Catalog Health",
+                    val: `${products.filter((p) => p.inStock).length}/${products.length}`,
+                    sub: "Products in stock",
+                  },
+                ].map((stat) => (
+                  <div
+                    key={stat.label}
+                    className="rounded-2xl border-2 border-[#d9a74a]/70 bg-gradient-to-b from-[#3d230b] via-[#241305] to-[#120902] p-4 text-white shadow-lg"
                   >
-                    <option>Super Admin</option>
-                    <option>Store Manager</option>
-                    <option>Support Lead</option>
-                    <option>Inventory Manager</option>
-                    <option>Order Coordinator</option>
-                  </select>
-                </div>
-
-                <div>
-                  <p className="mb-2 text-xs font-bold uppercase text-[#6d4f28]">
-                    Module Permissions (Role-Based Access)
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {allSidebarItems.map((mod) => {
-                      const checked = staffForm.permissions.includes(mod.id);
-                      return (
-                        <button
-                          key={mod.id}
-                          type="button"
-                          onClick={() =>
-                            setStaffForm((prev) => ({
-                              ...prev,
-                              permissions: checked
-                                ? prev.permissions.filter((p) => p !== mod.id)
-                                : [...prev.permissions, mod.id],
-                            }))
-                          }
-                          className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                            checked
-                              ? "bg-[#351e09] text-[#f9de7a]"
-                              : "border border-[#d6b67c] bg-[#fbf4e4] text-[#5c3a12]"
-                          }`}
-                        >
-                          {checked ? "✓ " : "+ "}
-                          {mod.label}
-                        </button>
-                      );
-                    })}
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#e8d5b0]">
+                      {stat.label}
+                    </p>
+                    <p className="mt-1 font-serif-luxury text-2xl font-bold text-[#f9de7a]">
+                      {stat.val}
+                    </p>
+                    <p className="mt-1 text-[11px] font-medium text-emerald-400">
+                      {stat.sub}
+                    </p>
                   </div>
-                </div>
+                ))}
+              </div>
 
+              {/* Category Revenue Breakdown (Grand Dark-Gold Card) */}
+              <div className="rounded-3xl border-2 border-[#d9a74a]/70 bg-gradient-to-br from-[#351e09] via-[#1f1004] to-[#120902] p-5 text-white shadow-xl">
+                <h2 className="font-serif-luxury text-lg font-bold text-[#f9de7a]">
+                  Category Revenue &amp; Performance Breakdown
+                </h2>
+                <div className="mt-4 space-y-4">
+                  {categories.map((c) => {
+                    const count = products.filter(
+                      (p) => p.category === c.id
+                    ).length;
+                    const rev = orders
+                      .filter(
+                        (o) => o.category === c.id && o.status !== "Cancelled"
+                      )
+                      .reduce((s, o) => s + o.price, 0);
+                    const pct = Math.min(
+                      100,
+                      Math.round((rev / Math.max(1, totalRevenue)) * 100)
+                    );
+                    return (
+                      <div
+                        key={c.id}
+                        className="rounded-2xl border border-[#e6b34c]/25 bg-[#120802]/70 p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={c.homeImage}
+                              alt={c.name}
+                              className="h-10 w-10 rounded-xl bg-white object-contain p-1"
+                            />
+                            <div>
+                              <p className="font-bold text-[#f9de7a]">
+                                {c.name}
+                              </p>
+                              <p className="text-xs text-[#d9ccb4]">
+                                {count} active products • {pct}% revenue share
+                              </p>
+                            </div>
+                          </div>
+                          <span className="font-serif-luxury text-xl font-bold text-emerald-400">
+                            ₹{rev.toLocaleString("en-IN")}
+                          </span>
+                        </div>
+                        <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#2b1808]">
+                          <div
+                            style={{ width: `${Math.max(8, pct)}%` }}
+                            className="h-full rounded-full bg-gradient-to-r from-[#f9de7a] to-[#c98b18]"
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Order Status Distribution */}
+              <div className="rounded-3xl border border-[#d6b67c] bg-white p-5 shadow">
+                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
+                  Order Status Distribution
+                </h2>
+                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {ORDER_STATUSES.map((st) => {
+                    const cnt = orders.filter((o) => o.status === st).length;
+                    return (
+                      <div
+                        key={st}
+                        className="rounded-xl border border-[#e6d7bd] bg-[#fbf4e4] p-3 text-center"
+                      >
+                        <p className="text-xs font-semibold text-[#5c3a12]">
+                          {st}
+                        </p>
+                        <p className="mt-1 font-serif-luxury text-xl font-bold text-[#241305]">
+                          {cnt}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* 16. STAFF MANAGEMENT (HANGING BUTTON + POPUP MODAL) */}
+          {section === "staff" && (
+            <div className="space-y-4 pb-20">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs font-semibold text-[#6d4f28]">
+                  Manage {staff.length} staff members &amp; role-based module
+                  access
+                </p>
                 <button
-                  type="submit"
-                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-bold text-[#1a0d04]"
+                  type="button"
+                  onClick={() => setStaffModalOpen(true)}
+                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
                 >
-                  <Plus className="h-4 w-4" /> Create Staff Member
+                  <Plus className="h-4 w-4" /> Create Staff
                 </button>
-              </form>
+              </div>
 
               <div className="space-y-3">
                 {staff.map((st) => (
@@ -2149,6 +2115,15 @@ export function AdminPage() {
                   </div>
                 ))}
               </div>
+
+              {/* Hanging + Create Staff Button */}
+              <button
+                type="button"
+                onClick={() => setStaffModalOpen(true)}
+                className="gold-pill-gradient fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#fff2b2] px-5 py-3.5 text-sm font-bold text-[#1a0d04] shadow-2xl transition hover:scale-105 active:scale-95"
+              >
+                <Plus className="h-5 w-5 stroke-[2.5]" /> Create Staff
+              </button>
             </div>
           )}
 
@@ -2381,7 +2356,7 @@ export function AdminPage() {
                   </div>
                   <div>
                     <label className="block text-xs font-bold text-[#5c3a12]">
-                      Instagram / Social Media Link
+                      Instagram Link
                     </label>
                     <input
                       type="url"
@@ -2389,10 +2364,25 @@ export function AdminPage() {
                       onChange={(e) =>
                         updateSiteSettings({ instagramUrl: e.target.value })
                       }
+                      placeholder="https://instagram.com/..."
                       className="mt-1 w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
                     />
                   </div>
-                  <div className="sm:col-span-2">
+                  <div>
+                    <label className="block text-xs font-bold text-[#5c3a12]">
+                      Facebook Link
+                    </label>
+                    <input
+                      type="url"
+                      value={siteSettings.facebookUrl}
+                      onChange={(e) =>
+                        updateSiteSettings({ facebookUrl: e.target.value })
+                      }
+                      placeholder="https://facebook.com/..."
+                      className="mt-1 w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
+                    />
+                  </div>
+                  <div>
                     <label className="block text-xs font-bold text-[#5c3a12]">
                       Copyrights Reserved By
                     </label>
@@ -2408,7 +2398,7 @@ export function AdminPage() {
                 </div>
               </div>
 
-              {/* 4. Policies (Privacy, Terms & Conditions, Refund & Return) */}
+              {/* 4. Policies (Edit & Delete Only — No Upload Document overlap) */}
               <div className="rounded-2xl border border-[#d6b67c] bg-white p-5 shadow">
                 <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
                   Policies (Privacy, Terms &amp; Conditions, Refund &amp; Return)
@@ -2418,67 +2408,320 @@ export function AdminPage() {
                     {
                       label: "Privacy Policy",
                       textKey: "privacyPolicyText" as const,
-                      fileKey: "privacyPolicyFile" as const,
                     },
                     {
                       label: "Terms & Conditions",
                       textKey: "termsConditionsText" as const,
-                      fileKey: "termsConditionsFile" as const,
                     },
                     {
                       label: "Refund & Return Policy",
                       textKey: "refundReturnPolicyText" as const,
-                      fileKey: "refundReturnPolicyFile" as const,
                     },
-                  ].map((pol) => (
-                    <div
-                      key={pol.textKey}
-                      className="rounded-xl border border-[#e6d7bd] bg-[#fbf4e4] p-4"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-xs font-bold text-[#241305]">
-                          {pol.label}
-                        </span>
-                        <label className="gold-pill-gradient inline-flex cursor-pointer items-center gap-1.5 rounded-full px-3.5 py-1 text-[11px] font-bold text-[#1a0d04]">
-                          <Upload className="h-3 w-3" /> Upload Document
-                          <input
-                            type="file"
-                            accept=".txt,.md,.pdf,.doc,.docx"
-                            className="hidden"
-                            onChange={(e) => {
-                              const f = e.target.files?.[0];
-                              if (!f) return;
-                              updateSiteSettings({ [pol.fileKey]: f.name });
-                              if (f.name.endsWith(".txt") || f.name.endsWith(".md")) {
-                                f.text().then((txt) =>
-                                  updateSiteSettings({ [pol.textKey]: txt })
-                                );
+                  ].map((pol) => {
+                    const isEditing = editingPolicyKey === pol.textKey;
+                    return (
+                      <div
+                        key={pol.textKey}
+                        className="rounded-xl border border-[#e6d7bd] bg-[#fbf4e4] p-4"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-[#241305]">
+                            {pol.label}
+                          </span>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setEditingPolicyKey(isEditing ? null : pol.textKey)
                               }
-                            }}
+                              className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-white px-3 py-1 text-[11px] font-bold text-[#8f5b12]"
+                            >
+                              <Pencil className="h-3 w-3" />
+                              {isEditing ? "Save" : "Edit"}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                updateSiteSettings({ [pol.textKey]: "" });
+                                showToast(`${pol.label} cleared`);
+                              }}
+                              className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 text-[11px] font-bold text-rose-700"
+                            >
+                              <Trash2 className="h-3 w-3" /> Delete
+                            </button>
+                          </div>
+                        </div>
+
+                        {isEditing ? (
+                          <textarea
+                            rows={3}
+                            value={siteSettings[pol.textKey]}
+                            onChange={(e) =>
+                              updateSiteSettings({ [pol.textKey]: e.target.value })
+                            }
+                            className="mt-2 w-full rounded-xl border border-[#c98b18] bg-white px-3 py-2 text-xs focus:outline-none"
                           />
-                        </label>
+                        ) : (
+                          <p className="mt-2 text-xs leading-relaxed text-[#4f381b]">
+                            {siteSettings[pol.textKey] || "No policy text set."}
+                          </p>
+                        )}
                       </div>
-                      {siteSettings[pol.fileKey] && (
-                        <p className="mt-1 text-[11px] font-semibold text-emerald-700">
-                          Uploaded: {siteSettings[pol.fileKey]}
-                        </p>
-                      )}
-                      <textarea
-                        rows={2}
-                        value={siteSettings[pol.textKey]}
-                        onChange={(e) =>
-                          updateSiteSettings({ [pol.textKey]: e.target.value })
-                        }
-                        className="mt-2 w-full rounded-xl border border-[#dfd2bc] bg-white px-3 py-2 text-xs"
-                      />
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             </div>
           )}
         </main>
       </div>
+
+      {/* ADD / EDIT REVIEW POPUP MODAL */}
+      {reviewModalOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 sm:p-5">
+          <div className="w-full max-w-lg rounded-3xl border-2 border-[#e6b34c]/60 bg-[#fffdf8] p-5 text-[#1f1206] shadow-2xl sm:p-6">
+            <div className="flex items-center justify-between border-b border-[#efe4cf] pb-3">
+              <h2 className="font-serif-luxury text-xl font-bold text-[#241305]">
+                {editingReviewId ? "Edit Review" : "Add New Review"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setReviewModalOpen(false)}
+                className="rounded-full p-1.5 text-[#5c3a12] hover:bg-[#f0e3c8]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!reviewForm.name.trim() || !reviewForm.quote.trim()) return;
+                if (editingReviewId) {
+                  updateReview(editingReviewId, {
+                    name: reviewForm.name.trim(),
+                    initial: reviewForm.name.trim()[0].toUpperCase(),
+                    city: reviewForm.city.trim() || "India",
+                    product: reviewForm.product.trim(),
+                    rating: Number(reviewForm.rating),
+                    quote: reviewForm.quote.trim(),
+                  });
+                  setEditingReviewId(null);
+                } else {
+                  addReview({
+                    name: reviewForm.name.trim(),
+                    initial: reviewForm.name.trim()[0].toUpperCase(),
+                    city: reviewForm.city.trim() || "India",
+                    product: reviewForm.product.trim(),
+                    rating: Number(reviewForm.rating),
+                    quote: reviewForm.quote.trim(),
+                  });
+                }
+                setReviewModalOpen(false);
+              }}
+              className="mt-4 space-y-3"
+            >
+              <input
+                type="text"
+                required
+                value={reviewForm.name}
+                onChange={(e) =>
+                  setReviewForm({ ...reviewForm, name: e.target.value })
+                }
+                placeholder="Customer Name *"
+                className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+              />
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  value={reviewForm.city}
+                  onChange={(e) =>
+                    setReviewForm({ ...reviewForm, city: e.target.value })
+                  }
+                  placeholder="City"
+                  className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                />
+                <select
+                  value={reviewForm.rating}
+                  onChange={(e) =>
+                    setReviewForm({
+                      ...reviewForm,
+                      rating: Number(e.target.value),
+                    })
+                  }
+                  className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                >
+                  {[5, 4, 3, 2, 1].map((n) => (
+                    <option key={n} value={n}>
+                      {n} Stars
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <input
+                type="text"
+                value={reviewForm.product}
+                onChange={(e) =>
+                  setReviewForm({ ...reviewForm, product: e.target.value })
+                }
+                placeholder="Product Name"
+                className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+              />
+              <textarea
+                rows={3}
+                required
+                value={reviewForm.quote}
+                onChange={(e) =>
+                  setReviewForm({ ...reviewForm, quote: e.target.value })
+                }
+                placeholder="Customer review text *"
+                className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+              />
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setReviewModalOpen(false)}
+                  className="flex-1 rounded-full border border-[#d6b67c] py-3 text-sm font-bold text-[#5c3a12]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="gold-pill-gradient flex-1 rounded-full py-3 text-sm font-bold text-[#1a0d04] shadow-lg"
+                >
+                  {editingReviewId ? "Update Review" : "Save Review"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* CREATE STAFF & ROLE-BASED ACCESS POPUP MODAL */}
+      {staffModalOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 sm:p-5">
+          <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-3xl border-2 border-[#e6b34c]/60 bg-[#fffdf8] p-5 text-[#1f1206] shadow-2xl sm:p-6">
+            <div className="flex items-center justify-between border-b border-[#efe4cf] pb-3">
+              <h2 className="font-serif-luxury text-xl font-bold text-[#241305]">
+                Create Staff &amp; Role-Based Access
+              </h2>
+              <button
+                type="button"
+                onClick={() => setStaffModalOpen(false)}
+                className="rounded-full p-1.5 text-[#5c3a12] hover:bg-[#f0e3c8]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!staffForm.name.trim()) return;
+                addStaff({
+                  name: staffForm.name.trim(),
+                  email: staffForm.email.trim() || "staff@turiya.in",
+                  role: staffForm.role,
+                  permissions: staffForm.permissions,
+                  active: true,
+                });
+                setStaffForm({
+                  name: "",
+                  email: "",
+                  role: "Support Lead",
+                  permissions: ["dashboard", "orders", "support", "reviews"],
+                });
+                setStaffModalOpen(false);
+              }}
+              className="mt-4 space-y-4"
+            >
+              <input
+                type="text"
+                required
+                value={staffForm.name}
+                onChange={(e) =>
+                  setStaffForm({ ...staffForm, name: e.target.value })
+                }
+                placeholder="Staff Full Name *"
+                className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+              />
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <input
+                  type="email"
+                  value={staffForm.email}
+                  onChange={(e) =>
+                    setStaffForm({ ...staffForm, email: e.target.value })
+                  }
+                  placeholder="Staff Email"
+                  className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                />
+                <select
+                  value={staffForm.role}
+                  onChange={(e) =>
+                    setStaffForm({ ...staffForm, role: e.target.value })
+                  }
+                  className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                >
+                  <option>Super Admin</option>
+                  <option>Store Manager</option>
+                  <option>Support Lead</option>
+                  <option>Inventory Manager</option>
+                  <option>Order Coordinator</option>
+                </select>
+              </div>
+
+              <div>
+                <p className="mb-2 text-xs font-bold uppercase text-[#6d4f28]">
+                  Module Permissions (Role-Based Access)
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {allSidebarItems.map((mod) => {
+                    const checked = staffForm.permissions.includes(mod.id);
+                    return (
+                      <button
+                        key={mod.id}
+                        type="button"
+                        onClick={() =>
+                          setStaffForm((prev) => ({
+                            ...prev,
+                            permissions: checked
+                              ? prev.permissions.filter((p) => p !== mod.id)
+                              : [...prev.permissions, mod.id],
+                          }))
+                        }
+                        className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                          checked
+                            ? "bg-[#351e09] text-[#f9de7a]"
+                            : "border border-[#d6b67c] bg-[#fbf4e4] text-[#5c3a12]"
+                        }`}
+                      >
+                        {checked ? "✓ " : "+ "}
+                        {mod.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStaffModalOpen(false)}
+                  className="flex-1 rounded-full border border-[#d6b67c] py-3 text-sm font-bold text-[#5c3a12]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="gold-pill-gradient flex-1 rounded-full py-3 text-sm font-bold text-[#1a0d04] shadow-lg"
+                >
+                  Create Staff Member
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {/* NEW / EDIT PRODUCT MODAL (Multiple Photo Upload + Past Uploaded Pics) */}
       {prodModalOpen && (
