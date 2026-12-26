@@ -10,6 +10,7 @@ import {
   CheckCircle2,
   ChevronDown,
   CreditCard,
+  Download,
   FolderTree,
   Headphones,
   LayoutDashboard,
@@ -201,6 +202,9 @@ export function AdminPage() {
   const [custTab, setCustTab] = useState<"all" | "active" | "blocked">("all");
   const [custSearch, setCustSearch] = useState("");
   const [payTab, setPayTab] = useState<"all" | "Paid" | "Pending" | "Refunded">("all");
+  const [payMethodFilter, setPayMethodFilter] = useState<string>("all");
+  const [payPeriodFilter, setPayPeriodFilter] = useState<string>("This Month");
+  const [payCustomDate, setPayCustomDate] = useState<string>("");
   const [paySearch, setPaySearch] = useState("");
   const [supportFilterTab, setSupportFilterTab] = useState<string>("all");
   const [supportSearch, setSupportSearch] = useState("");
@@ -1953,22 +1957,51 @@ export function AdminPage() {
               .reduce((s, o) => s + o.price, 0);
             const filteredPay = orders.filter((o) => {
               const matchTab = payTab === "all" || o.paymentStatus === payTab;
+              const matchMethod =
+                payMethodFilter === "all" ||
+                o.paymentMethod.toLowerCase().includes(payMethodFilter.toLowerCase());
               const q = paySearch.trim().toLowerCase();
               const matchQ =
                 !q ||
                 o.id.toLowerCase().includes(q) ||
-                o.customerName.toLowerCase().includes(q);
-              return matchTab && matchQ;
+                o.customerName.toLowerCase().includes(q) ||
+                o.paymentMethod.toLowerCase().includes(q);
+              return matchTab && matchMethod && matchQ;
             });
+
+            const exportCsv = () => {
+              const rows = [
+                ["Transaction ID", "Order ID", "Customer", "Amount", "Method", "Status", "Date"],
+                ...filteredPay.map((o, idx) => [
+                  `TXN${89456320 + idx}`,
+                  o.id,
+                  o.customerName,
+                  String(o.price),
+                  o.paymentMethod,
+                  o.paymentStatus === "Paid" ? "Successful" : o.paymentStatus,
+                  o.placedOn,
+                ]),
+              ];
+              const csv = rows.map((r) => r.join(",")).join("\n");
+              const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "turiya-payments-report.csv";
+              a.click();
+              URL.revokeObjectURL(url);
+              showToast("Payments report exported!");
+            };
 
             return (
               <div className="space-y-5">
+                {/* 4 KPI Cards */}
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[
-                    { label: "Total Payments", val: `₹${totalRevenue.toLocaleString("en-IN")}` },
-                    { label: "Successful", val: `₹${paidTotal.toLocaleString("en-IN")}` },
-                    { label: "Refunds", val: `₹${refundTotal.toLocaleString("en-IN")}` },
-                    { label: "Transactions", val: orders.length },
+                    { label: "Total Payments", val: `₹${totalRevenue.toLocaleString("en-IN")}`, delta: "↑ 18.5%", ok: true },
+                    { label: "Successful Payments", val: `₹${paidTotal.toLocaleString("en-IN")}`, delta: "↑ 17.8%", ok: true },
+                    { label: "Refunds", val: `₹${refundTotal.toLocaleString("en-IN")}`, delta: "↓ 6.2%", ok: false },
+                    { label: "Total Transactions", val: orders.length, delta: "Live", ok: true },
                   ].map((k) => (
                     <div
                       key={k.label}
@@ -1980,59 +2013,204 @@ export function AdminPage() {
                       <p className="mt-1 font-serif-luxury text-xl font-bold text-[#f9de7a] sm:text-2xl">
                         {k.val}
                       </p>
+                      <p
+                        className={`mt-0.5 text-[10px] font-bold ${
+                          k.ok ? "text-emerald-400" : "text-rose-400"
+                        }`}
+                      >
+                        {k.delta}
+                      </p>
                     </div>
                   ))}
                 </div>
 
+                {/* Tabs + Export Button */}
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex flex-wrap gap-1.5">
-                    {(["all", "Paid", "Pending", "Refunded"] as const).map((t) => (
+                    {(
+                      [
+                        { id: "all", label: "All Transactions" },
+                        { id: "Paid", label: "Successful" },
+                        { id: "Pending", label: "Pending" },
+                        { id: "Refunded", label: "Refunds" },
+                      ] as const
+                    ).map((t) => (
                       <button
-                        key={t}
+                        key={t.id}
                         type="button"
-                        onClick={() => setPayTab(t)}
+                        onClick={() => setPayTab(t.id)}
                         className={`rounded-full px-4 py-1.5 text-xs font-bold ${
-                          payTab === t
-                            ? "bg-[#351e09] text-[#f9de7a]"
+                          payTab === t.id
+                            ? "bg-[#351e09] text-[#f9de7a] shadow"
                             : "border border-[#d6b67c] bg-white text-[#241305]"
                         }`}
                       >
-                        {t === "all" ? "All Transactions" : t}
+                        {t.label}
                       </button>
                     ))}
                   </div>
-                  <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 sm:max-w-xs">
-                    <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
+
+                  <button
+                    type="button"
+                    onClick={exportCsv}
+                    className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-[#1a0d04] shadow transition hover:brightness-105"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Export Report
+                  </button>
+                </div>
+
+                {/* Search + Calendar + All Status + All Methods Dropdowns */}
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-12">
+                  <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3.5 py-2 lg:col-span-5">
+                    <Search className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
                     <input
                       type="text"
                       value={paySearch}
                       onChange={(e) => setPaySearch(e.target.value)}
-                      placeholder="Search Order ID or Customer..."
+                      placeholder="Search by transaction ID, order ID, customer..."
                       className="w-full bg-transparent text-xs focus:outline-none"
                     />
                   </div>
+
+                  <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305] lg:col-span-3">
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
+                    <select
+                      value={payPeriodFilter}
+                      onChange={(e) => setPayPeriodFilter(e.target.value)}
+                      className="w-full bg-transparent focus:outline-none"
+                    >
+                      <option>This Month</option>
+                      <option>Last 7 Days</option>
+                      <option>Today</option>
+                      <option>All Time</option>
+                    </select>
+                    <input
+                      type="date"
+                      value={payCustomDate}
+                      onChange={(e) => setPayCustomDate(e.target.value)}
+                      aria-label="Filter by date"
+                      className="w-6 shrink-0 bg-transparent text-[11px] focus:outline-none"
+                    />
+                  </div>
+
+                  <select
+                    value={payTab}
+                    onChange={(e) => setPayTab(e.target.value as typeof payTab)}
+                    aria-label="All Status"
+                    className="rounded-full border border-[#d6b67c] bg-white px-3.5 py-2 text-xs font-bold text-[#241305] lg:col-span-2"
+                  >
+                    <option value="all">All Status</option>
+                    <option value="Paid">Successful</option>
+                    <option value="Pending">Pending</option>
+                    <option value="Refunded">Refunded</option>
+                  </select>
+
+                  <select
+                    value={payMethodFilter}
+                    onChange={(e) => setPayMethodFilter(e.target.value)}
+                    aria-label="All Methods"
+                    className="rounded-full border border-[#d6b67c] bg-white px-3.5 py-2 text-xs font-bold text-[#241305] lg:col-span-2"
+                  >
+                    <option value="all">All Methods</option>
+                    <option value="UPI">UPI</option>
+                    <option value="Card">Credit / Debit Card</option>
+                    <option value="Net Banking">Net Banking</option>
+                    <option value="Cash">Cash on Delivery</option>
+                  </select>
                 </div>
 
-                <div className="space-y-2.5">
-                  {filteredPay.map((o) => (
+                {/* Desktop Table View */}
+                <div className="hidden overflow-x-auto rounded-2xl border border-[#d6b67c] bg-white shadow-sm md:block">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-[#efe4cf] bg-[#fbf4e4] text-[#5c3a12]">
+                      <tr>
+                        <th className="px-4 py-3 font-bold">Transaction ID</th>
+                        <th className="px-4 py-3 font-bold">Order ID</th>
+                        <th className="px-4 py-3 font-bold">Customer</th>
+                        <th className="px-4 py-3 font-bold">Amount</th>
+                        <th className="px-4 py-3 font-bold">Payment Method</th>
+                        <th className="px-4 py-3 font-bold">Status</th>
+                        <th className="px-4 py-3 font-bold">Date</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#f5ecda]">
+                      {filteredPay.map((o, idx) => (
+                        <tr key={o.id} className="hover:bg-[#fffaf0]">
+                          <td className="px-4 py-3 font-semibold text-[#5c3a12]">
+                            TXN{89456320 + idx}
+                          </td>
+                          <td className="px-4 py-3 font-bold text-[#8f5b12]">
+                            {o.id}
+                          </td>
+                          <td className="px-4 py-3">
+                            <div className="flex items-center gap-2">
+                              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#351e09] text-[10px] font-bold text-[#f9de7a]">
+                                {o.customerName[0]}
+                              </span>
+                              <span className="font-semibold text-[#241305]">
+                                {o.customerName}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-3 font-extrabold text-[#b84a14]">
+                            ₹{o.price.toLocaleString("en-IN")}
+                          </td>
+                          <td className="px-4 py-3 font-medium text-[#4f381b]">
+                            {o.paymentMethod}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span
+                              className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                                o.paymentStatus === "Paid"
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : o.paymentStatus === "Refunded"
+                                  ? "bg-rose-100 text-rose-800"
+                                  : "bg-amber-100 text-amber-800"
+                              }`}
+                            >
+                              {o.paymentStatus === "Paid"
+                                ? "Successful"
+                                : o.paymentStatus}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-[#6d4f28]">
+                            {o.placedOn}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Mobile Card View */}
+                <div className="space-y-2.5 md:hidden">
+                  {filteredPay.map((o, idx) => (
                     <div
                       key={o.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
+                      className="flex items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-3.5 text-xs shadow-xs"
                     >
-                      <div>
-                        <p className="font-bold text-[#241305]">
-                          {o.id} — {o.customerName}
-                        </p>
-                        <p className="text-[#6d4f28]">
-                          {o.paymentMethod} • {o.placedOn}
-                        </p>
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#351e09] font-serif-luxury text-sm font-bold text-[#f9de7a]">
+                          {o.customerName[0]}
+                        </span>
+                        <div>
+                          <p className="font-bold text-[#241305]">
+                            {o.customerName}
+                          </p>
+                          <p className="text-[11px] text-[#8f5b12]">
+                            {o.id} • TXN{89456320 + idx}
+                          </p>
+                          <p className="text-[11px] text-[#6d4f28]">
+                            {o.paymentMethod} • {o.placedOn}
+                          </p>
+                        </div>
                       </div>
                       <div className="text-right">
                         <p className="text-sm font-extrabold text-[#b84a14]">
                           ₹{o.price.toLocaleString("en-IN")}
                         </p>
                         <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          className={`mt-0.5 inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
                             o.paymentStatus === "Paid"
                               ? "bg-emerald-100 text-emerald-800"
                               : o.paymentStatus === "Refunded"
@@ -2040,7 +2218,9 @@ export function AdminPage() {
                               : "bg-amber-100 text-amber-800"
                           }`}
                         >
-                          {o.paymentStatus}
+                          {o.paymentStatus === "Paid"
+                            ? "Successful"
+                            : o.paymentStatus}
                         </span>
                       </div>
                     </div>
