@@ -6,17 +6,15 @@ import {
   ArrowRight,
   ArrowUp,
   BarChart3,
-  Bell,
-  Boxes,
   Calendar,
   CheckCircle2,
   ChevronDown,
   CreditCard,
   FolderTree,
   Headphones,
-  Home,
   LayoutDashboard,
   LayoutGrid,
+  List,
   LogOut,
   Menu,
   MessageSquare,
@@ -24,6 +22,7 @@ import {
   Pencil,
   Percent,
   Plus,
+  Search,
   Send,
   Settings,
   Shirt,
@@ -31,12 +30,9 @@ import {
   ShoppingCart,
   Star,
   Tag,
-  // Icons used in AdminPanel
   Trash2,
   TrendingUp,
-  Truck,
   Upload,
-  UserCheck,
   Users,
   X,
 } from "lucide-react";
@@ -52,7 +48,6 @@ type AdminSection =
   | "dashboard"
   | "categories"
   | "products"
-  | "inventory"
   | "orders"
   | "customers"
   | "payments"
@@ -62,8 +57,6 @@ type AdminSection =
   | "clothing"
   | "support"
   | "reviews"
-  | "reports"
-  | "staff"
   | "settings";
 
 const ORDER_STATUSES: OrderStatus[] = [
@@ -165,7 +158,6 @@ export function AdminPage() {
     chatResolved,
     unreadAdminCount,
     reviews,
-    staff,
     siteSettings,
     addCategory,
     updateCategory,
@@ -185,9 +177,6 @@ export function AdminPage() {
     addReview,
     updateReview,
     deleteReview,
-    addStaff,
-    updateStaff,
-    deleteStaff,
     updateSiteSettings,
     showToast,
   } = useStore();
@@ -197,10 +186,25 @@ export function AdminPage() {
   const [dateRange, setDateRange] = useState<
     "Today" | "Last 7 Days" | "This Month" | "This Year" | "Custom"
   >("Last 7 Days");
-  const [customDate, setCustomDate] = useState("2026-12-26");
+  const [customDate, setCustomDate] = useState("2026-12-27");
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [salesPeriod, setSalesPeriod] = useState<"Week" | "Month" | "Year">("Week");
-  const [activeStaffId, setActiveStaffId] = useState<string>("STF-01");
+
+  // Screen-specific filter & view states (matching blueprint layouts)
+  const [catViewMode, setCatViewMode] = useState<"grid" | "list">("grid");
+  const [catStatusFilter, setCatStatusFilter] = useState<"all" | "active" | "inactive">("all");
+  const [catSearch, setCatSearch] = useState("");
+  const [prodViewMode, setProdViewMode] = useState<"grid" | "list">("list");
+  const [prodCatFilter, setProdCatFilter] = useState("all");
+  const [prodStatusFilter, setProdStatusFilter] = useState<"all" | "active" | "low" | "out">("all");
+  const [prodSearch, setProdSearch] = useState("");
+  const [custTab, setCustTab] = useState<"all" | "active" | "blocked">("all");
+  const [custSearch, setCustSearch] = useState("");
+  const [payTab, setPayTab] = useState<"all" | "Paid" | "Pending" | "Refunded">("all");
+  const [paySearch, setPaySearch] = useState("");
+  const [supportFilterTab, setSupportFilterTab] = useState<string>("all");
+  const [supportSearch, setSupportSearch] = useState("");
+  const [settingsTab, setSettingsTab] = useState<"banner" | "footer" | "social" | "policies" | "general">("banner");
 
   // Lock body scroll when mobile sidebar is open
   useEffect(() => {
@@ -289,15 +293,6 @@ export function AdminPage() {
     quote: "",
   });
 
-  // Staff RBAC Modal & Form
-  const [staffModalOpen, setStaffModalOpen] = useState(false);
-  const [staffForm, setStaffForm] = useState({
-    name: "",
-    email: "",
-    role: "Support Lead",
-    permissions: ["dashboard", "orders", "support", "reviews"] as string[],
-  });
-
   // Policy inline editing state
   const [editingPolicyKey, setEditingPolicyKey] = useState<string | null>(null);
 
@@ -332,9 +327,7 @@ export function AdminPage() {
     (t) => t.status === "Open" || t.status === "In Progress"
   ).length;
 
-  const activeStaff = staff.find((s) => s.id === activeStaffId) || staff[0];
-
-  const allSidebarItems: {
+  const sidebarItems: {
     id: AdminSection;
     label: string;
     icon: typeof LayoutDashboard;
@@ -343,7 +336,6 @@ export function AdminPage() {
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "categories", label: "Categories", icon: FolderTree },
     { id: "products", label: "Products", icon: ShoppingBag },
-    { id: "inventory", label: "Inventory", icon: Boxes },
     {
       id: "orders",
       label: "Orders",
@@ -363,17 +355,8 @@ export function AdminPage() {
       badge: unreadAdminCount + pendingComplaints || undefined,
     },
     { id: "reviews", label: "Ratings & Reviews", icon: Star },
-    { id: "reports", label: "Reports & Analytics", icon: BarChart3 },
-    { id: "staff", label: "Staff Management", icon: UserCheck },
     { id: "settings", label: "Website Settings", icon: Settings },
   ];
-
-  const sidebarItems =
-    activeStaff && activeStaff.role !== "Super Admin"
-      ? allSidebarItems.filter((item) =>
-          activeStaff.permissions.includes(item.id)
-        )
-      : allSidebarItems;
 
   const handleSelectSection = (id: AdminSection) => {
     setSection(id);
@@ -678,28 +661,14 @@ export function AdminPage() {
             </div>
 
             <div className="flex items-center gap-2.5 sm:gap-3">
-              {/* Role-Based Access Switcher */}
-              <select
-                value={activeStaffId}
-                onChange={(e) => {
-                  const id = e.target.value;
-                  setActiveStaffId(id);
-                  const chosen = staff.find((s) => s.id === id);
-                  if (chosen && !chosen.permissions.includes(section)) {
-                    setSection((chosen.permissions[0] as AdminSection) || "dashboard");
-                  }
-                }}
-                aria-label="Active Staff Role"
-                className="rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305] shadow-xs"
-              >
-                {staff
-                  .filter((s) => s.active)
-                  .map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.role})
-                    </option>
-                  ))}
-              </select>
+              <div className="flex items-center gap-2 rounded-full border border-[#d6b67c] bg-white py-1 pl-1.5 pr-3 shadow-xs">
+                <img
+                  src="/images/avatar-priya.png"
+                  alt="Turiya Admin"
+                  className="h-7 w-7 rounded-full object-cover"
+                />
+                <span className="text-xs font-bold text-[#241305]">Admin</span>
+              </div>
 
               {/* Interactive Calendar Date Picker (Mobile + Desktop) */}
               <div className="relative">
@@ -1209,13 +1178,295 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* 2. CATEGORIES & SUBCATEGORIES */}
-          {section === "categories" && (
-            <div className="space-y-6 pb-20">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs font-semibold text-[#6d4f28]">
-                  Manage parent categories, upload photos, or add subcategories.
-                </p>
+          {/* 2. CATEGORIES & SUBCATEGORIES (BLUEPRINT: 57 & 58 IN TURIYA COLORS) */}
+          {section === "categories" && (() => {
+            const filteredCats = categories.filter((c) => {
+              const matchStatus =
+                catStatusFilter === "all" ||
+                (catStatusFilter === "active" ? c.active : !c.active);
+              const matchSearch =
+                !catSearch.trim() ||
+                c.name.toLowerCase().includes(catSearch.toLowerCase());
+              return matchStatus && matchSearch;
+            });
+            const activeCount = categories.filter((c) => c.active).length;
+            const inactiveCount = categories.length - activeCount;
+
+            return (
+              <div className="space-y-5 pb-20">
+                {/* 4 KPI Cards */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    { label: "Total Categories", val: categories.length, tone: "text-[#f9de7a]" },
+                    { label: "Total Products", val: products.length, tone: "text-white" },
+                    { label: "Active Categories", val: activeCount, tone: "text-emerald-400" },
+                    { label: "Inactive Categories", val: inactiveCount, tone: "text-rose-400" },
+                  ].map((k) => (
+                    <div
+                      key={k.label}
+                      className="rounded-2xl border-2 border-[#d9a74a]/70 bg-gradient-to-b from-[#3d230b] to-[#120902] p-3.5 text-white shadow"
+                    >
+                      <p className="text-[11px] font-semibold text-[#e8d5b0]">
+                        {k.label}
+                      </p>
+                      <p className={`mt-1 font-serif-luxury text-2xl font-bold ${k.tone}`}>
+                        {k.val}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Controls Row: Grid/List + Status + Search + Add */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex items-center gap-2">
+                    <div className="flex overflow-hidden rounded-full border border-[#d6b67c] bg-white">
+                      <button
+                        type="button"
+                        onClick={() => setCatViewMode("grid")}
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold ${
+                          catViewMode === "grid"
+                            ? "bg-[#351e09] text-[#f9de7a]"
+                            : "text-[#241305]"
+                        }`}
+                      >
+                        <LayoutGrid className="h-3.5 w-3.5" /> Grid
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCatViewMode("list")}
+                        className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold ${
+                          catViewMode === "list"
+                            ? "bg-[#351e09] text-[#f9de7a]"
+                            : "text-[#241305]"
+                        }`}
+                      >
+                        <List className="h-3.5 w-3.5" /> List
+                      </button>
+                    </div>
+
+                    <select
+                      value={catStatusFilter}
+                      onChange={(e) =>
+                        setCatStatusFilter(e.target.value as typeof catStatusFilter)
+                      }
+                      className="rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305]"
+                    >
+                      <option value="all">All Status</option>
+                      <option value="active">Active</option>
+                      <option value="inactive">Inactive</option>
+                    </select>
+                  </div>
+
+                  <div className="flex flex-1 items-center gap-2 sm:max-w-xs">
+                    <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5">
+                      <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
+                      <input
+                        type="text"
+                        value={catSearch}
+                        onChange={(e) => setCatSearch(e.target.value)}
+                        placeholder="Search categories..."
+                        className="w-full bg-transparent text-xs focus:outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCatId(null);
+                        setCatForm({
+                          name: "",
+                          description: "",
+                          image: "/images/cat-groceries.png",
+                        });
+                        setCatModalOpen(true);
+                      }}
+                      className="gold-pill-gradient shrink-0 rounded-full px-4 py-1.5 text-xs font-bold text-[#1a0d04] shadow"
+                    >
+                      + Add Category
+                    </button>
+                  </div>
+                </div>
+
+                {/* Add Subcategory Card */}
+                <form
+                  onSubmit={handleAddSubcategory}
+                  className="space-y-3 rounded-2xl border border-[#d6b67c] bg-white p-4 shadow-xs"
+                >
+                  <h2 className="font-serif-luxury text-base font-bold text-[#241305]">
+                    Add Subcategory (Syncs to Storefront)
+                  </h2>
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                    <select
+                      value={subForm.categoryId}
+                      onChange={(e) =>
+                        setSubForm({ ...subForm, categoryId: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
+                    >
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="text"
+                      required
+                      value={subForm.name}
+                      onChange={(e) =>
+                        setSubForm({ ...subForm, name: e.target.value })
+                      }
+                      placeholder="Subcategory Name (e.g., Kids, Spices)"
+                      className="w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
+                    />
+                    <button
+                      type="submit"
+                      className="gold-pill-gradient inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2 text-sm font-bold text-[#1a0d04]"
+                    >
+                      <Plus className="h-4 w-4" /> Add Subcategory
+                    </button>
+                  </div>
+                </form>
+
+                {/* Category Cards (Grid or List with Photos) */}
+                <div
+                  className={
+                    catViewMode === "grid"
+                      ? "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+                      : "space-y-3"
+                  }
+                >
+                  {filteredCats.map((c) => {
+                    const subs = subcategories.filter((s) => s.categoryId === c.id);
+                    const prodCount = products.filter((p) => p.category === c.id).length;
+                    return (
+                      <div
+                        key={c.id}
+                        className="overflow-hidden rounded-2xl border-2 border-[#d6b67c] bg-white shadow-sm"
+                      >
+                        <div className="relative h-36 w-full overflow-hidden bg-[#fbf4e4]">
+                          <img
+                            src={c.image}
+                            alt={c.name}
+                            className="h-full w-full object-cover object-right"
+                          />
+                          <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent" />
+                          <span className="absolute bottom-2.5 left-3 rounded-full bg-[#351e09]/90 px-3 py-0.5 text-[11px] font-bold text-[#f9de7a]">
+                            {prodCount} Products
+                          </span>
+                        </div>
+
+                        <div className="p-4">
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <p className="font-serif-luxury text-lg font-bold text-[#241305]">
+                                {c.name}
+                              </p>
+                              <p className="line-clamp-1 text-xs text-[#6d4f28]">
+                                {c.description}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateCategory(c.id, { active: !c.active })
+                              }
+                              className={`rounded-full px-3 py-1 font-bold ${
+                                c.active
+                                  ? "bg-emerald-100 text-emerald-800"
+                                  : "bg-rose-100 text-rose-800"
+                              }`}
+                            >
+                              {c.active ? "Active" : "Inactive"}
+                            </button>
+
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCatId(c.id);
+                                  setCatForm({
+                                    name: c.name,
+                                    description: c.description,
+                                    image: c.image,
+                                  });
+                                  setCatModalOpen(true);
+                                }}
+                                className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold text-[#8f5b12]"
+                              >
+                                <Pencil className="h-3 w-3" /> Edit
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => deleteCategory(c.id)}
+                                className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 font-bold text-rose-700"
+                              >
+                                <Trash2 className="h-3 w-3" /> Delete
+                              </button>
+                            </div>
+                          </div>
+
+                          {subs.length > 0 && (
+                            <div className="mt-3 grid grid-cols-3 gap-1.5 border-t border-[#f0e3c8] pt-3">
+                              {subs.map((sub) => (
+                                <div
+                                  key={sub.id}
+                                  className="flex flex-col items-center rounded-xl border border-[#e6d7bd] bg-[#fbf4e4] p-1.5 text-center text-[10px] font-semibold"
+                                >
+                                  <img
+                                    src={sub.image}
+                                    alt={sub.name}
+                                    className="h-8 w-8 rounded-lg bg-white object-contain p-0.5"
+                                  />
+                                  <span className="mt-1 line-clamp-1 text-[#241305]">
+                                    {sub.name}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => deleteSubcategory(sub.id)}
+                                    className="text-[9px] font-bold text-rose-600"
+                                  >
+                                    Remove
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {catViewMode === "grid" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingCatId(null);
+                        setCatForm({
+                          name: "",
+                          description: "",
+                          image: "/images/cat-groceries.png",
+                        });
+                        setCatModalOpen(true);
+                      }}
+                      className="flex min-h-[220px] flex-col items-center justify-center rounded-2xl border-2 border-dashed border-[#c98b18] bg-[#fffdf8] p-6 text-center transition hover:bg-[#fbf4e4]"
+                    >
+                      <span className="gold-pill-gradient flex h-12 w-12 items-center justify-center rounded-full text-[#1a0d04] shadow">
+                        <Plus className="h-6 w-6" />
+                      </span>
+                      <p className="mt-3 font-serif-luxury text-base font-bold text-[#241305]">
+                        Add New Category
+                      </p>
+                      <p className="mt-1 text-xs text-[#6d4f28]">
+                        Create a category with photo to organize products
+                      </p>
+                    </button>
+                  )}
+                </div>
+
+                {/* Floating Hanging + New Category Button */}
                 <button
                   type="button"
                   onClick={() => {
@@ -1227,174 +1478,13 @@ export function AdminPage() {
                     });
                     setCatModalOpen(true);
                   }}
-                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
+                  className="gold-pill-gradient fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#fff2b2] px-5 py-3.5 text-sm font-bold text-[#1a0d04] shadow-2xl transition hover:scale-105 active:scale-95"
                 >
-                  <Plus className="h-4 w-4" /> New Category
+                  <Plus className="h-5 w-5 stroke-[2.5]" /> New Category
                 </button>
               </div>
-
-              {/* Add Subcategory Card */}
-              <form
-                onSubmit={handleAddSubcategory}
-                className="space-y-3 rounded-2xl border border-[#d6b67c] bg-white p-5 shadow"
-              >
-                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
-                  Add Subcategory (Syncs to Storefront)
-                </h2>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <select
-                    value={subForm.categoryId}
-                    onChange={(e) =>
-                      setSubForm({ ...subForm, categoryId: e.target.value })
-                    }
-                    className="w-full rounded-xl border border-[#dfd2bc] px-4 py-2.5 text-sm"
-                  >
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                  </select>
-                  <input
-                    type="text"
-                    required
-                    value={subForm.name}
-                    onChange={(e) =>
-                      setSubForm({ ...subForm, name: e.target.value })
-                    }
-                    placeholder="Subcategory Name (e.g., Kids, Spices)"
-                    className="w-full rounded-xl border border-[#dfd2bc] px-4 py-2.5 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="gold-pill-gradient inline-flex w-full items-center justify-center gap-1.5 rounded-xl py-2.5 text-sm font-bold text-[#1a0d04]"
-                  >
-                    <Plus className="h-4 w-4" /> Add Subcategory
-                  </button>
-                </div>
-              </form>
-
-              <div className="space-y-3">
-                {categories.map((c) => {
-                  const subs = subcategories.filter(
-                    (s) => s.categoryId === c.id
-                  );
-                  return (
-                    <div
-                      key={c.id}
-                      className="rounded-2xl border border-[#d6b67c] bg-white p-4 shadow"
-                    >
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                          <img
-                            src={c.image}
-                            alt={c.name}
-                            className="h-14 w-14 rounded-xl border border-[#f0e3c8] object-cover"
-                          />
-                          <div>
-                            <p className="font-bold text-[#241305]">{c.name}</p>
-                            <p className="text-xs text-[#6d4f28]">
-                              {c.description}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              updateCategory(c.id, { active: !c.active })
-                            }
-                            className={`rounded-full px-3 py-1 font-bold ${
-                              c.active
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-rose-100 text-rose-800"
-                            }`}
-                          >
-                            {c.active ? "Active" : "Inactive"}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingCatId(c.id);
-                              setCatForm({
-                                name: c.name,
-                                description: c.description,
-                                image: c.image,
-                              });
-                              setCatModalOpen(true);
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold text-[#8f5b12]"
-                          >
-                            <Pencil className="h-3.5 w-3.5" /> Edit
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => deleteCategory(c.id)}
-                            className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 font-bold text-rose-700 hover:bg-rose-200"
-                          >
-                            <Trash2 className="h-3.5 w-3.5" /> Delete
-                          </button>
-                        </div>
-                      </div>
-                      {subs.length > 0 && (
-                        <div className="mt-3 grid grid-cols-3 gap-2 border-t border-[#f0e3c8] pt-3">
-                          {subs.map((sub) => (
-                            <div
-                              key={sub.id}
-                              className="flex flex-col items-center justify-between rounded-xl border border-[#d6b67c] bg-[#fbf4e4] p-2 text-center text-[11px] font-semibold"
-                            >
-                              <img
-                                src={sub.image}
-                                alt={sub.name}
-                                className="h-10 w-10 rounded-lg bg-white object-contain p-0.5"
-                              />
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  updateSubcategory(sub.id, {
-                                    active: !sub.active,
-                                  })
-                                }
-                                className={`mt-1 line-clamp-1 ${
-                                  sub.active ? "text-[#241305]" : "line-through opacity-50"
-                                }`}
-                              >
-                                {sub.name}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => deleteSubcategory(sub.id)}
-                                className="mt-0.5 text-[10px] font-bold text-rose-600"
-                              >
-                                Remove
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
-              {/* Floating Hanging + New Category Button */}
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingCatId(null);
-                  setCatForm({
-                    name: "",
-                    description: "",
-                    image: "/images/cat-groceries.png",
-                  });
-                  setCatModalOpen(true);
-                }}
-                className="gold-pill-gradient fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#fff2b2] px-5 py-3.5 text-sm font-bold text-[#1a0d04] shadow-2xl transition hover:scale-105 active:scale-95"
-              >
-                <Plus className="h-5 w-5 stroke-[2.5]" /> New Category
-              </button>
-            </div>
-          )}
+            );
+          })()}
 
           {/* 3 & 11. PRODUCTS, GROCERIES, WOODEN & CLOTHING MANAGEMENT (WITH SEPARATE KIDS/WOMEN/MEN TABS) */}
           {(section === "products" ||
@@ -1421,22 +1511,127 @@ export function AdminPage() {
               return true;
             });
 
+            const displayProducts = scopedProducts.filter((p) => {
+              const matchCat =
+                prodCatFilter === "all" || p.category === prodCatFilter;
+              const matchStatus =
+                prodStatusFilter === "all" ||
+                (prodStatusFilter === "active"
+                  ? p.active && p.stock > 0
+                  : prodStatusFilter === "low"
+                  ? p.stock > 0 && p.stock <= 18
+                  : p.stock <= 0);
+              const q = prodSearch.trim().toLowerCase();
+              const matchQ =
+                !q ||
+                p.name.toLowerCase().includes(q) ||
+                p.category.toLowerCase().includes(q) ||
+                p.subcategory.toLowerCase().includes(q);
+              return matchCat && matchStatus && matchQ;
+            });
+
             return (
             <div className="space-y-4 pb-20">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs font-semibold text-[#6d4f28]">
-                  Showing {scopedProducts.length} product(s) • Tap New Product
-                  to add with multiple photos
-                </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    openNewProductModal(activeCatScope || undefined)
-                  }
-                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
-                >
-                  <Plus className="h-4 w-4" /> New Product
-                </button>
+              {/* 4 KPI Cards (Blueprint 59 & 60 in Turiya Colors) */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  { label: "Total Products", val: scopedProducts.length, tone: "text-[#f9de7a]" },
+                  { label: "Active", val: scopedProducts.filter((p) => p.active && p.stock > 0).length, tone: "text-emerald-400" },
+                  { label: "Low Stock", val: scopedProducts.filter((p) => p.stock > 0 && p.stock <= 18).length, tone: "text-amber-400" },
+                  { label: "Out of Stock", val: scopedProducts.filter((p) => p.stock <= 0).length, tone: "text-rose-400" },
+                ].map((k) => (
+                  <div
+                    key={k.label}
+                    className="rounded-2xl border-2 border-[#d9a74a]/70 bg-gradient-to-b from-[#3d230b] to-[#120902] p-3.5 text-white shadow"
+                  >
+                    <p className="text-[11px] font-semibold text-[#e8d5b0]">
+                      {k.label}
+                    </p>
+                    <p className={`mt-1 font-serif-luxury text-2xl font-bold ${k.tone}`}>
+                      {k.val}
+                    </p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Filter & View Bar */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex overflow-hidden rounded-full border border-[#d6b67c] bg-white">
+                    <button
+                      type="button"
+                      onClick={() => setProdViewMode("grid")}
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold ${
+                        prodViewMode === "grid"
+                          ? "bg-[#351e09] text-[#f9de7a]"
+                          : "text-[#241305]"
+                      }`}
+                    >
+                      <LayoutGrid className="h-3.5 w-3.5" /> Grid
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setProdViewMode("list")}
+                      className={`inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold ${
+                        prodViewMode === "list"
+                          ? "bg-[#351e09] text-[#f9de7a]"
+                          : "text-[#241305]"
+                      }`}
+                    >
+                      <List className="h-3.5 w-3.5" /> List
+                    </button>
+                  </div>
+
+                  {!activeCatScope && (
+                    <select
+                      value={prodCatFilter}
+                      onChange={(e) => setProdCatFilter(e.target.value)}
+                      className="rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305]"
+                    >
+                      <option value="all">All Categories</option>
+                      {categories.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.name}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+
+                  <select
+                    value={prodStatusFilter}
+                    onChange={(e) =>
+                      setProdStatusFilter(e.target.value as typeof prodStatusFilter)
+                    }
+                    className="rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305]"
+                  >
+                    <option value="all">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="low">Low Stock</option>
+                    <option value="out">Out of Stock</option>
+                  </select>
+                </div>
+
+                <div className="flex flex-1 items-center gap-2 sm:max-w-xs">
+                  <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5">
+                    <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
+                    <input
+                      type="text"
+                      value={prodSearch}
+                      onChange={(e) => setProdSearch(e.target.value)}
+                      placeholder="Search products..."
+                      className="w-full bg-transparent text-xs focus:outline-none"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      openNewProductModal(activeCatScope || undefined)
+                    }
+                    className="gold-pill-gradient shrink-0 rounded-full px-4 py-1.5 text-xs font-bold text-[#1a0d04] shadow"
+                  >
+                    + Add Product
+                  </button>
+                </div>
               </div>
 
               {/* 3-Column Subcategory Cards with Related Pics (123 / 456 / 789) */}
@@ -1500,8 +1695,14 @@ export function AdminPage() {
                 </div>
               )}
 
-              <div className="space-y-2.5">
-                {scopedProducts.map((p) => (
+              <div
+                className={
+                  prodViewMode === "grid"
+                    ? "grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3"
+                    : "space-y-2.5"
+                }
+              >
+                {displayProducts.map((p) => (
                     <div
                       key={p.id}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-3.5 text-xs shadow-xs"
@@ -1581,54 +1782,6 @@ export function AdminPage() {
             );
           })()}
 
-          {/* 4. INVENTORY */}
-          {section === "inventory" && (
-            <div className="space-y-2.5">
-              {products.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-3.5 text-xs shadow-xs"
-                >
-                  <div>
-                    <p className="font-bold text-[#241305]">{p.name}</p>
-                    <p className="text-[#6d4f28]">
-                      {p.category} → {p.subcategory}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateProduct(p.id, {
-                          stock: Math.max(0, p.stock - 1),
-                          inStock: Math.max(0, p.stock - 1) > 0,
-                        })
-                      }
-                      className="rounded-lg border border-[#d6b67c] px-2.5 py-1 font-bold"
-                    >
-                      -
-                    </button>
-                    <span className="min-w-14 text-center font-bold">
-                      {p.stock} units
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateProduct(p.id, {
-                          stock: p.stock + 1,
-                          inStock: true,
-                        })
-                      }
-                      className="rounded-lg border border-[#d6b67c] px-2.5 py-1 font-bold"
-                    >
-                      +
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
           {/* 5. ORDERS MANAGEMENT */}
           {section === "orders" && (
             <div className="space-y-3">
@@ -1677,66 +1830,225 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* 6. CUSTOMERS */}
-          {section === "customers" && (
-            <div className="space-y-3">
-              {customers.map((c) => (
-                <div
-                  key={c.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
-                >
-                  <div>
-                    <p className="text-sm font-bold text-[#241305]">
-                      {c.name} ({c.id})
-                    </p>
-                    <p className="text-[#6d4f28]">
-                      {c.phone} • {c.email} • {c.city}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => toggleCustomerActive(c.id)}
-                    className={`rounded-full px-4 py-1.5 font-bold ${
-                      c.active
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-rose-100 text-rose-800"
-                    }`}
-                  >
-                    {c.active ? "Active" : "Blocked"}
-                  </button>
-                </div>
-              ))}
-            </div>
-          )}
+          {/* 6. CUSTOMERS (BLUEPRINT: 61 & 62 IN TURIYA COLORS) */}
+          {section === "customers" && (() => {
+            const filteredCusts = customers.filter((c) => {
+              const matchTab =
+                custTab === "all" ||
+                (custTab === "active" ? c.active : !c.active);
+              const q = custSearch.trim().toLowerCase();
+              const matchQ =
+                !q ||
+                c.name.toLowerCase().includes(q) ||
+                c.phone.toLowerCase().includes(q) ||
+                c.email.toLowerCase().includes(q);
+              return matchTab && matchQ;
+            });
+            const activeCusts = customers.filter((c) => c.active).length;
+            const repeatBuyers = customers.filter((c) => c.totalOrders >= 2).length;
 
-          {/* 8. PAYMENTS & TRANSACTIONS */}
-          {section === "payments" && (
-            <div className="space-y-3">
-              {orders.map((o) => (
-                <div
-                  key={o.id}
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
-                >
-                  <div>
-                    <p className="font-bold text-[#241305]">
-                      {o.id} — {o.customerName}
-                    </p>
-                    <p className="text-[#6d4f28]">
-                      {o.paymentMethod} • {o.placedOn}
-                    </p>
+            return (
+              <div className="space-y-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    { label: "Total Customers", val: customers.length },
+                    { label: "Active Members", val: activeCusts },
+                    { label: "Repeat Buyers", val: repeatBuyers },
+                    { label: "Gold Loyalists", val: customers.filter((c) => c.totalSpent >= 2000).length },
+                  ].map((k) => (
+                    <div
+                      key={k.label}
+                      className="rounded-2xl border-2 border-[#d9a74a]/70 bg-gradient-to-b from-[#3d230b] to-[#120902] p-3.5 text-white shadow"
+                    >
+                      <p className="text-[11px] font-semibold text-[#e8d5b0]">
+                        {k.label}
+                      </p>
+                      <p className="mt-1 font-serif-luxury text-2xl font-bold text-[#f9de7a]">
+                        {k.val}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex gap-1.5">
+                    {(["all", "active", "blocked"] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setCustTab(t)}
+                        className={`rounded-full px-4 py-1.5 text-xs font-bold capitalize ${
+                          custTab === t
+                            ? "bg-[#351e09] text-[#f9de7a]"
+                            : "border border-[#d6b67c] bg-white text-[#241305]"
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
                   </div>
-                  <div className="text-right">
-                    <p className="text-sm font-bold">
-                      ₹{o.price.toLocaleString("en-IN")}
-                    </p>
-                    <span className="font-bold text-emerald-700">
-                      {o.paymentStatus}
-                    </span>
+                  <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 sm:max-w-xs">
+                    <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
+                    <input
+                      type="text"
+                      value={custSearch}
+                      onChange={(e) => setCustSearch(e.target.value)}
+                      placeholder="Search customers..."
+                      className="w-full bg-transparent text-xs focus:outline-none"
+                    />
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
+
+                <div className="space-y-2.5">
+                  {filteredCusts.map((c) => (
+                    <div
+                      key={c.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#351e09] font-serif-luxury text-sm font-bold text-[#f9de7a]">
+                          {c.name[0]}
+                        </div>
+                        <div>
+                          <p className="text-sm font-bold text-[#241305]">
+                            {c.name}{" "}
+                            <span className="text-xs font-normal text-[#8f5b12]">
+                              ({c.id})
+                            </span>
+                          </p>
+                          <p className="text-[#6d4f28]">
+                            {c.phone} • {c.email} • {c.city}
+                          </p>
+                          <p className="mt-0.5 text-[11px] font-semibold text-[#5c3a12]">
+                            {c.totalOrders} Orders • ₹
+                            {c.totalSpent.toLocaleString("en-IN")} Spent
+                          </p>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => toggleCustomerActive(c.id)}
+                        className={`rounded-full px-4 py-1.5 font-bold ${
+                          c.active
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-rose-100 text-rose-800"
+                        }`}
+                      >
+                        {c.active ? "Active" : "Blocked"}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* 8. PAYMENTS & TRANSACTIONS (BLUEPRINT: 63 & 64 IN TURIYA COLORS) */}
+          {section === "payments" && (() => {
+            const paidTotal = orders
+              .filter((o) => o.paymentStatus === "Paid")
+              .reduce((s, o) => s + o.price, 0);
+            const refundTotal = orders
+              .filter((o) => o.paymentStatus === "Refunded")
+              .reduce((s, o) => s + o.price, 0);
+            const filteredPay = orders.filter((o) => {
+              const matchTab = payTab === "all" || o.paymentStatus === payTab;
+              const q = paySearch.trim().toLowerCase();
+              const matchQ =
+                !q ||
+                o.id.toLowerCase().includes(q) ||
+                o.customerName.toLowerCase().includes(q);
+              return matchTab && matchQ;
+            });
+
+            return (
+              <div className="space-y-5">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    { label: "Total Payments", val: `₹${totalRevenue.toLocaleString("en-IN")}` },
+                    { label: "Successful", val: `₹${paidTotal.toLocaleString("en-IN")}` },
+                    { label: "Refunds", val: `₹${refundTotal.toLocaleString("en-IN")}` },
+                    { label: "Transactions", val: orders.length },
+                  ].map((k) => (
+                    <div
+                      key={k.label}
+                      className="rounded-2xl border-2 border-[#d9a74a]/70 bg-gradient-to-b from-[#3d230b] to-[#120902] p-3.5 text-white shadow"
+                    >
+                      <p className="text-[11px] font-semibold text-[#e8d5b0]">
+                        {k.label}
+                      </p>
+                      <p className="mt-1 font-serif-luxury text-xl font-bold text-[#f9de7a] sm:text-2xl">
+                        {k.val}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {(["all", "Paid", "Pending", "Refunded"] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => setPayTab(t)}
+                        className={`rounded-full px-4 py-1.5 text-xs font-bold ${
+                          payTab === t
+                            ? "bg-[#351e09] text-[#f9de7a]"
+                            : "border border-[#d6b67c] bg-white text-[#241305]"
+                        }`}
+                      >
+                        {t === "all" ? "All Transactions" : t}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 sm:max-w-xs">
+                    <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
+                    <input
+                      type="text"
+                      value={paySearch}
+                      onChange={(e) => setPaySearch(e.target.value)}
+                      placeholder="Search Order ID or Customer..."
+                      className="w-full bg-transparent text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  {filteredPay.map((o) => (
+                    <div
+                      key={o.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-[#241305]">
+                          {o.id} — {o.customerName}
+                        </p>
+                        <p className="text-[#6d4f28]">
+                          {o.paymentMethod} • {o.placedOn}
+                        </p>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-sm font-extrabold text-[#b84a14]">
+                          ₹{o.price.toLocaleString("en-IN")}
+                        </p>
+                        <span
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            o.paymentStatus === "Paid"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : o.paymentStatus === "Refunded"
+                              ? "bg-rose-100 text-rose-800"
+                              : "bg-amber-100 text-amber-800"
+                          }`}
+                        >
+                          {o.paymentStatus}
+                        </span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
 
           {/* 9. OFFERS & COUPONS (EDIT, DELETE & HANGING ADD COUPON BUTTON) */}
           {section === "offers" && (
@@ -1845,174 +2157,305 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* 12. CUSTOMER SUPPORT (LIVE CHAT + ISSUE TICKETS WITH RESOLVE & ANSWER) */}
-          {section === "support" && (
-            <div className="space-y-6">
-              {/* Live Support Chat */}
-              <div className="flex flex-col overflow-hidden rounded-3xl border border-[#d6b67c] bg-white shadow-lg">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0e3c8] bg-[#351e09] px-5 py-3.5 text-white">
-                  <div>
-                    <p className="font-bold text-[#f9de7a]">
-                      Priya Reddy • Live Support Session
-                    </p>
-                    <p className="text-[11px] text-[#e8d5b0]">
-                      Synced directly with Customer Chat &amp; Issue Tickets
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setChatResolvedStatus(!chatResolved)}
-                    className="gold-pill-gradient inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold text-[#1a0d04]"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    {chatResolved ? "Reopen" : "Mark Resolved"}
-                  </button>
+          {/* 12. CUSTOMER SUPPORT (BLUEPRINT 67 & 68 IN TURIYA COLORS) */}
+          {section === "support" && (() => {
+            const resolvedCnt = tickets.filter(
+              (t) => t.status === "Resolved" || t.status === "Closed"
+            ).length;
+            const inProgCnt = tickets.filter(
+              (t) => t.status === "In Progress"
+            ).length;
+            const openCnt = tickets.filter((t) => t.status === "Open").length;
+            const filteredTickets = tickets.filter((t) => {
+              const matchTab =
+                supportFilterTab === "all" || t.status === supportFilterTab;
+              const q = supportSearch.trim().toLowerCase();
+              const matchQ =
+                !q ||
+                t.id.toLowerCase().includes(q) ||
+                t.subject.toLowerCase().includes(q) ||
+                t.customerName.toLowerCase().includes(q);
+              return matchTab && matchQ;
+            });
+
+            return (
+              <div className="space-y-6">
+                {/* 4 KPI Cards */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    { label: "Total Tickets", val: tickets.length, tone: "text-[#f9de7a]" },
+                    { label: "Resolved", val: resolvedCnt, tone: "text-emerald-400" },
+                    { label: "In Progress", val: inProgCnt, tone: "text-amber-400" },
+                    { label: "Open", val: openCnt, tone: "text-rose-400" },
+                  ].map((k) => (
+                    <div
+                      key={k.label}
+                      className="rounded-2xl border-2 border-[#d9a74a]/70 bg-gradient-to-b from-[#3d230b] to-[#120902] p-3.5 text-white shadow"
+                    >
+                      <p className="text-[11px] font-semibold text-[#e8d5b0]">
+                        {k.label}
+                      </p>
+                      <p className={`mt-1 font-serif-luxury text-2xl font-bold ${k.tone}`}>
+                        {k.val}
+                      </p>
+                    </div>
+                  ))}
                 </div>
 
-                <div className="max-h-72 space-y-3 overflow-y-auto bg-[#fbf4e4] p-4">
-                  {chatMessages.map((msg) => {
-                    const isAdmin = msg.sender === "admin";
-                    return (
-                      <div
-                        key={msg.id}
-                        className={`flex flex-col ${
-                          isAdmin ? "items-end" : "items-start"
-                        }`}
-                      >
+                {/* Live Support Chat */}
+                <div className="flex flex-col overflow-hidden rounded-3xl border border-[#d6b67c] bg-white shadow-lg">
+                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0e3c8] bg-[#351e09] px-5 py-3.5 text-white">
+                    <div>
+                      <p className="font-bold text-[#f9de7a]">
+                        Priya Reddy • Live Support Session
+                      </p>
+                      <p className="text-[11px] text-[#e8d5b0]">
+                        Synced directly with Customer Chat &amp; Issue Tickets
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setChatResolvedStatus(!chatResolved)}
+                      className="gold-pill-gradient inline-flex items-center gap-1 rounded-full px-3.5 py-1.5 text-xs font-bold text-[#1a0d04]"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      {chatResolved ? "Reopen" : "Mark Resolved"}
+                    </button>
+                  </div>
+
+                  <div className="max-h-72 space-y-3 overflow-y-auto bg-[#fbf4e4] p-4">
+                    {chatMessages.map((msg) => {
+                      const isAdmin = msg.sender === "admin";
+                      return (
                         <div
-                          className={`max-w-[82%] rounded-2xl px-4 py-2 text-sm shadow-xs ${
-                            isAdmin
-                              ? "bg-[#351e09] text-[#f9de7a]"
-                              : "border border-[#d6b67c] bg-white text-[#1f1206]"
+                          key={msg.id}
+                          className={`flex flex-col ${
+                            isAdmin ? "items-end" : "items-start"
                           }`}
                         >
-                          {msg.text}
+                          <div
+                            className={`max-w-[82%] rounded-2xl px-4 py-2 text-sm shadow-xs ${
+                              isAdmin
+                                ? "bg-[#351e09] text-[#f9de7a]"
+                                : "border border-[#d6b67c] bg-white text-[#1f1206]"
+                            }`}
+                          >
+                            {msg.text}
+                          </div>
+                          <span className="mt-1 text-[10px] text-[#6d4f28]">
+                            {isAdmin ? "Admin" : "Customer"} • {msg.timestamp}
+                          </span>
                         </div>
-                        <span className="mt-1 text-[10px] text-[#6d4f28]">
-                          {isAdmin ? "Admin" : "Customer"} • {msg.timestamp}
-                        </span>
-                      </div>
-                    );
-                  })}
+                      );
+                    })}
+                  </div>
+
+                  <form
+                    onSubmit={handleReply}
+                    className="flex gap-2 border-t border-[#f0e3c8] bg-white p-3"
+                  >
+                    <input
+                      type="text"
+                      value={reply}
+                      onChange={(e) => setReply(e.target.value)}
+                      placeholder="Reply to customer..."
+                      className="flex-1 rounded-full border border-[#dfd2bc] px-4 py-2 text-sm"
+                    />
+                    <button
+                      type="submit"
+                      className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold text-[#1a0d04]"
+                    >
+                      <Send className="h-3.5 w-3.5" /> Reply
+                    </button>
+                  </form>
                 </div>
 
-                <form
-                  onSubmit={handleReply}
-                  className="flex gap-2 border-t border-[#f0e3c8] bg-white p-3"
-                >
-                  <input
-                    type="text"
-                    value={reply}
-                    onChange={(e) => setReply(e.target.value)}
-                    placeholder="Reply to customer..."
-                    className="flex-1 rounded-full border border-[#dfd2bc] px-4 py-2 text-sm"
-                  />
-                  <button
-                    type="submit"
-                    className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold text-[#1a0d04]"
-                  >
-                    <Send className="h-3.5 w-3.5" /> Reply
-                  </button>
-                </form>
-              </div>
-
-              {/* Issue-Related Tickets Shown Directly Under Support Chat */}
-              <div className="space-y-3">
-                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
-                  Issue-Related Tickets ({tickets.length}) — Click Resolve &amp;
-                  Answer
-                </h2>
-                {tickets.map((t) => (
-                  <div
-                    key={t.id}
-                    className="rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold text-[#8f5b12]">
-                        {t.id} • {t.customerName} • {t.category}
-                        {t.orderId ? ` • Order ${t.orderId}` : ""}
-                      </span>
-                      <select
-                        value={t.status}
-                        onChange={(e) =>
-                          updateTicketStatus(
-                            t.id,
-                            e.target.value as TicketStatus,
-                            ticketNotes[t.id]
-                          )
-                        }
-                        className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold"
-                      >
-                        {TICKET_STATUSES.map((st) => (
-                          <option key={st} value={st}>
-                            {st}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <p className="mt-2 text-sm font-bold text-[#241305]">
-                      {t.subject}
-                    </p>
-                    <p className="mt-1 text-[#6d4f28]">{t.description}</p>
-                    <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                      <input
-                        type="text"
-                        value={ticketNotes[t.id] ?? t.adminNote ?? ""}
-                        onChange={(e) =>
-                          setTicketNotes({
-                            ...ticketNotes,
-                            [t.id]: e.target.value,
-                          })
-                        }
-                        placeholder="Type your answer for the customer..."
-                        className="flex-1 rounded-xl border border-[#dfd2bc] px-3 py-2"
-                      />
+                {/* Filter & Search Tickets */}
+                <div className="flex flex-wrap items-center justify-between gap-2.5">
+                  <div className="flex flex-wrap gap-1.5">
+                    {["all", "Open", "In Progress", "Resolved"].map((st) => (
                       <button
+                        key={st}
                         type="button"
-                        onClick={() => {
-                          const answer =
-                            (ticketNotes[t.id] || "").trim() ||
-                            "Issue resolved by Turiya Support.";
-                          updateTicketStatus(t.id, "Resolved", answer);
-                          sendAdminReply(`[Ticket ${t.id} Resolved] ${answer}`);
-                        }}
-                        className="gold-pill-gradient inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 font-bold text-[#1a0d04]"
+                        onClick={() => setSupportFilterTab(st)}
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                          supportFilterTab === st
+                            ? "bg-[#351e09] text-[#f9de7a]"
+                            : "border border-[#d6b67c] bg-white text-[#241305]"
+                        }`}
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" /> Resolve &amp;
-                        Send Answer
+                        {st === "all" ? "All Tickets" : st}
                       </button>
-                    </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            </div>
-          )}
+                  <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 sm:max-w-xs">
+                    <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
+                    <input
+                      type="text"
+                      value={supportSearch}
+                      onChange={(e) => setSupportSearch(e.target.value)}
+                      placeholder="Search tickets..."
+                      className="w-full bg-transparent text-xs focus:outline-none"
+                    />
+                  </div>
+                </div>
 
-          {/* 13. RATINGS & REVIEWS (HANGING BUTTON + POPUP MODAL) */}
-          {section === "reviews" && (
-            <div className="space-y-4 pb-20">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs font-semibold text-[#6d4f28]">
-                  Showing {reviews.length} customer reviews synced to Home Page
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingReviewId(null);
-                    setReviewForm({
-                      name: "",
-                      city: "",
-                      product: "Etikoppaka Ganesha Idol",
-                      rating: 5,
-                      quote: "",
-                    });
-                    setReviewModalOpen(true);
-                  }}
-                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
-                >
-                  <Plus className="h-4 w-4" /> Add New Review
-                </button>
+                {/* Issue-Related Tickets Shown Directly Under Support Chat */}
+                <div className="space-y-3">
+                  <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
+                    Issue-Related Tickets ({filteredTickets.length}) — Click
+                    Resolve &amp; Send Answer
+                  </h2>
+                  {filteredTickets.map((t) => (
+                    <div
+                      key={t.id}
+                      className="rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="font-bold text-[#8f5b12]">
+                          {t.id} • {t.customerName} • {t.category}
+                          {t.orderId ? ` • Order ${t.orderId}` : ""}
+                        </span>
+                        <select
+                          value={t.status}
+                          onChange={(e) =>
+                            updateTicketStatus(
+                              t.id,
+                              e.target.value as TicketStatus,
+                              ticketNotes[t.id]
+                            )
+                          }
+                          className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold"
+                        >
+                          {TICKET_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <p className="mt-2 text-sm font-bold text-[#241305]">
+                        {t.subject}
+                      </p>
+                      <p className="mt-1 text-[#6d4f28]">{t.description}</p>
+                      <div className="mt-3 flex flex-col gap-2 sm:flex-row">
+                        <input
+                          type="text"
+                          value={ticketNotes[t.id] ?? t.adminNote ?? ""}
+                          onChange={(e) =>
+                            setTicketNotes({
+                              ...ticketNotes,
+                              [t.id]: e.target.value,
+                            })
+                          }
+                          placeholder="Type your answer for the customer..."
+                          className="flex-1 rounded-xl border border-[#dfd2bc] px-3 py-2"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const answer =
+                              (ticketNotes[t.id] || "").trim() ||
+                              "Issue resolved by Turiya Support.";
+                            updateTicketStatus(t.id, "Resolved", answer);
+                            sendAdminReply(`[Ticket ${t.id} Resolved] ${answer}`);
+                          }}
+                          className="gold-pill-gradient inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 font-bold text-[#1a0d04]"
+                        >
+                          <CheckCircle2 className="h-3.5 w-3.5" /> Resolve &amp;
+                          Send Answer
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
+            );
+          })()}
+
+          {/* 13. RATINGS & REVIEWS (BLUEPRINT 69 IN TURIYA COLORS + HANGING BUTTON) */}
+          {section === "reviews" && (() => {
+            const avgRating = (
+              reviews.reduce((s, r) => s + r.rating, 0) /
+              Math.max(1, reviews.length)
+            ).toFixed(1);
+            const fiveStarCount = reviews.filter((r) => r.rating === 5).length;
+
+            return (
+              <div className="space-y-5 pb-20">
+                {/* 4 KPI Cards */}
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[
+                    { label: "Average Rating", val: `★ ${avgRating}` },
+                    { label: "Total Reviews", val: reviews.length },
+                    { label: "5 ★ Ratings", val: fiveStarCount },
+                    { label: "Products Reviewed", val: new Set(reviews.map((r) => r.product)).size },
+                  ].map((k) => (
+                    <div
+                      key={k.label}
+                      className="rounded-2xl border-2 border-[#d9a74a]/70 bg-gradient-to-b from-[#3d230b] to-[#120902] p-3.5 text-white shadow"
+                    >
+                      <p className="text-[11px] font-semibold text-[#e8d5b0]">
+                        {k.label}
+                      </p>
+                      <p className="mt-1 font-serif-luxury text-2xl font-bold text-[#f9de7a]">
+                        {k.val}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Rating Breakdown Bars */}
+                <div className="rounded-2xl border border-[#d6b67c] bg-white p-4 shadow-xs">
+                  <p className="font-serif-luxury text-base font-bold text-[#241305]">
+                    Rating Breakdown
+                  </p>
+                  <div className="mt-3 space-y-2">
+                    {[5, 4, 3, 2, 1].map((star) => {
+                      const cnt = reviews.filter((r) => r.rating === star).length;
+                      const pct = Math.round((cnt / Math.max(1, reviews.length)) * 100);
+                      return (
+                        <div key={star} className="flex items-center gap-3 text-xs">
+                          <span className="w-10 font-bold text-[#5c3a12]">
+                            {star} ★
+                          </span>
+                          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#f3ead8]">
+                            <div
+                              style={{ width: `${pct}%` }}
+                              className="h-full rounded-full bg-gradient-to-r from-[#f5c754] to-[#c98b18]"
+                            />
+                          </div>
+                          <span className="w-14 text-right font-semibold text-[#6d4f28]">
+                            {cnt} ({pct}%)
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <p className="text-xs font-semibold text-[#6d4f28]">
+                    Showing {reviews.length} customer reviews synced to Home Page
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingReviewId(null);
+                      setReviewForm({
+                        name: "",
+                        city: "",
+                        product: "Etikoppaka Ganesha Idol",
+                        rating: 5,
+                        quote: "",
+                      });
+                      setReviewModalOpen(true);
+                    }}
+                    className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
+                  >
+                    <Plus className="h-4 w-4" /> Add New Review
+                  </button>
+                </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 {reviews.map((r: ReviewItem) => (
@@ -2085,400 +2528,49 @@ export function AdminPage() {
                 <Plus className="h-5 w-5 stroke-[2.5]" /> Add New Review
               </button>
             </div>
-          )}
+            );
+          })()}
 
-          {/* 15. REPORTS & ANALYTICS (GRAND LOOK) */}
-          {section === "reports" && (
-            <div className="space-y-6">
-              {/* Top 4 Espresso-Gold Executive KPI Cards */}
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {[
-                  {
-                    label: "Gross Revenue",
-                    val: `₹${totalRevenue.toLocaleString("en-IN")}`,
-                    sub: "+18% this month",
-                  },
-                  {
-                    label: "Avg. Order Value",
-                    val: `₹${Math.round(
-                      totalRevenue / Math.max(1, orders.length)
-                    ).toLocaleString("en-IN")}`,
-                    sub: `${orders.length} total orders`,
-                  },
-                  {
-                    label: "Fulfillment Rate",
-                    val: `${Math.round(
-                      ((orders.length -
-                        orders.filter((o) => o.status === "Cancelled").length) /
-                        Math.max(1, orders.length)) *
-                        100
-                    )}%`,
-                    sub: "On-time delivery",
-                  },
-                  {
-                    label: "Catalog Health",
-                    val: `${products.filter((p) => p.inStock).length}/${products.length}`,
-                    sub: "Products in stock",
-                  },
-                ].map((stat) => (
-                  <div
-                    key={stat.label}
-                    className="rounded-2xl border-2 border-[#d9a74a]/70 bg-gradient-to-b from-[#3d230b] via-[#241305] to-[#120902] p-4 text-white shadow-lg"
-                  >
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-[#e8d5b0]">
-                      {stat.label}
-                    </p>
-                    <p className="mt-1 font-serif-luxury text-2xl font-bold text-[#f9de7a]">
-                      {stat.val}
-                    </p>
-                    <p className="mt-1 text-[11px] font-medium text-emerald-400">
-                      {stat.sub}
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Grand Interactive Revenue Trend Graph */}
-              <div className="rounded-3xl border-2 border-[#d9a74a]/70 bg-gradient-to-br from-[#351e09] via-[#1f1004] to-[#120902] p-4 text-white shadow-xl sm:p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="flex items-center gap-2 font-serif-luxury text-lg font-bold text-[#f9de7a]">
-                      <TrendingUp className="h-5 w-5" /> Revenue &amp; Sales Growth
-                      Graph
-                    </h2>
-                    <p className="text-[11px] text-[#d9ccb4]">
-                      Interactive {salesPeriod.toLowerCase()} performance curve
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1 rounded-full bg-[#120802] p-1 text-xs">
-                    {(["Week", "Month", "Year"] as const).map((period) => (
-                      <button
-                        key={period}
-                        type="button"
-                        onClick={() => setSalesPeriod(period)}
-                        className={`rounded-full px-3 py-1 font-bold transition ${
-                          salesPeriod === period
-                            ? "bg-[#f3c861] text-[#1a0d04]"
-                            : "text-[#d9ccb4] hover:text-white"
-                        }`}
-                      >
-                        {period}
-                      </button>
-                    ))}
-                  </div>
+          {/* 17. WEBSITE SETTINGS (BLUEPRINT 71 TABS IN TURIYA COLORS) */}
+          {section === "settings" && (
+            <div className="space-y-5">
+              {/* Settings Tabs + Preview Website Button */}
+              <div className="flex flex-wrap items-center justify-between gap-2.5">
+                <div className="no-scrollbar flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: "banner", label: "Banner" },
+                      { id: "footer", label: "Footer" },
+                      { id: "social", label: "Social Media" },
+                      { id: "policies", label: "Policies" },
+                      { id: "general", label: "General Settings" },
+                    ] as const
+                  ).map((t) => (
+                    <button
+                      key={t.id}
+                      type="button"
+                      onClick={() => setSettingsTab(t.id)}
+                      className={`rounded-full px-4 py-2 text-xs font-bold transition ${
+                        settingsTab === t.id
+                          ? "bg-[#351e09] text-[#f9de7a] shadow"
+                          : "border border-[#d6b67c] bg-white text-[#241305]"
+                      }`}
+                    >
+                      {t.label}
+                    </button>
+                  ))}
                 </div>
-
-                <div className="mt-4 rounded-2xl border border-[#e6b34c]/25 bg-[#120802]/80 p-3 sm:p-4">
-                  <svg
-                    viewBox={`0 0 ${chartW} ${chartH + 16}`}
-                    className="h-48 w-full overflow-visible sm:h-56"
-                  >
-                    <defs>
-                      <linearGradient
-                        id="reportsAreaGrad"
-                        x1="0"
-                        y1="0"
-                        x2="0"
-                        y2="1"
-                      >
-                        <stop
-                          offset="0%"
-                          stopColor="#ffe175"
-                          stopOpacity="0.5"
-                        />
-                        <stop
-                          offset="100%"
-                          stopColor="#ffe175"
-                          stopOpacity="0.02"
-                        />
-                      </linearGradient>
-                    </defs>
-                    {[0.25, 0.5, 0.75].map((r) => (
-                      <line
-                        key={r}
-                        x1={10}
-                        y1={chartH * r}
-                        x2={chartW - 10}
-                        y2={chartH * r}
-                        stroke="#e6b34c"
-                        strokeOpacity="0.16"
-                        strokeDasharray="4 4"
-                      />
-                    ))}
-                    <path d={areaPath} fill="url(#reportsAreaGrad)" />
-                    <path
-                      d={linePath}
-                      fill="none"
-                      stroke="#ffe175"
-                      strokeWidth="3.5"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    />
-                    {coords.map((pt) => (
-                      <g key={`rep-${pt.label}`}>
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r={5}
-                          fill="#fff3b8"
-                          stroke="#c98b18"
-                          strokeWidth="2.2"
-                        />
-                        <text
-                          x={pt.x}
-                          y={pt.y - 10}
-                          textAnchor="middle"
-                          fill="#f9de7a"
-                          fontSize="9.5"
-                          fontWeight="bold"
-                        >
-                          ₹{Math.round(pt.value / 1000)}k
-                        </text>
-                        <text
-                          x={pt.x}
-                          y={chartH + 4}
-                          textAnchor="middle"
-                          fill="#e8d5b0"
-                          fontSize="11"
-                        >
-                          {pt.label}
-                        </text>
-                      </g>
-                    ))}
-                  </svg>
-                </div>
-              </div>
-
-              {/* Category Revenue Donut Chart + Breakdown (Grand Dark-Gold Card) */}
-              <div className="rounded-3xl border-2 border-[#d9a74a]/70 bg-gradient-to-br from-[#351e09] via-[#1f1004] to-[#120902] p-5 text-white shadow-xl">
-                <h2 className="font-serif-luxury text-lg font-bold text-[#f9de7a]">
-                  Category Revenue &amp; Performance Breakdown
-                </h2>
-                <div className="mt-4 grid grid-cols-1 items-center gap-6 lg:grid-cols-12">
-                  {/* Donut Chart */}
-                  <div className="flex flex-col items-center justify-center lg:col-span-4">
-                    {(() => {
-                      const colors = ["#f9de7a", "#34d399", "#f472b6", "#60a5fa"];
-                      const radius = 56;
-                      const circumference = 2 * Math.PI * radius;
-                      let offsetAcc = 0;
-                      return (
-                        <div className="relative flex h-44 w-44 items-center justify-center">
-                          <svg
-                            viewBox="0 0 150 150"
-                            className="h-full w-full -rotate-90"
-                          >
-                            <circle
-                              cx="75"
-                              cy="75"
-                              r={radius}
-                              fill="transparent"
-                              stroke="#2b1808"
-                              strokeWidth="18"
-                            />
-                            {categories.map((c, idx) => {
-                              const rev = orders
-                                .filter(
-                                  (o) =>
-                                    o.category === c.id &&
-                                    o.status !== "Cancelled"
-                                )
-                                .reduce((s, o) => s + o.price, 0);
-                              const share = rev / Math.max(1, totalRevenue);
-                              const dash = share * circumference;
-                              const strokeDashoffset = -offsetAcc;
-                              offsetAcc += dash;
-                              return (
-                                <circle
-                                  key={c.id}
-                                  cx="75"
-                                  cy="75"
-                                  r={radius}
-                                  fill="transparent"
-                                  stroke={colors[idx % colors.length]}
-                                  strokeWidth="18"
-                                  strokeDasharray={`${dash} ${circumference}`}
-                                  strokeDashoffset={strokeDashoffset}
-                                  strokeLinecap="butt"
-                                />
-                              );
-                            })}
-                          </svg>
-                          <div className="absolute text-center">
-                            <p className="text-[10px] uppercase tracking-wider text-[#d9ccb4]">
-                              Total
-                            </p>
-                            <p className="font-serif-luxury text-lg font-bold text-[#f9de7a]">
-                              ₹{totalRevenue.toLocaleString("en-IN")}
-                            </p>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
-
-                  {/* Category Bars */}
-                  <div className="space-y-3 lg:col-span-8">
-                  {categories.map((c) => {
-                    const count = products.filter(
-                      (p) => p.category === c.id
-                    ).length;
-                    const rev = orders
-                      .filter(
-                        (o) => o.category === c.id && o.status !== "Cancelled"
-                      )
-                      .reduce((s, o) => s + o.price, 0);
-                    const pct = Math.min(
-                      100,
-                      Math.round((rev / Math.max(1, totalRevenue)) * 100)
-                    );
-                    return (
-                      <div
-                        key={c.id}
-                        className="rounded-2xl border border-[#e6b34c]/25 bg-[#120802]/70 p-4"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={c.homeImage}
-                              alt={c.name}
-                              className="h-10 w-10 rounded-xl bg-white object-contain p-1"
-                            />
-                            <div>
-                              <p className="font-bold text-[#f9de7a]">
-                                {c.name}
-                              </p>
-                              <p className="text-xs text-[#d9ccb4]">
-                                {count} active products • {pct}% revenue share
-                              </p>
-                            </div>
-                          </div>
-                          <span className="font-serif-luxury text-xl font-bold text-emerald-400">
-                            ₹{rev.toLocaleString("en-IN")}
-                          </span>
-                        </div>
-                        <div className="mt-3 h-2.5 w-full overflow-hidden rounded-full bg-[#2b1808]">
-                          <div
-                            style={{ width: `${Math.max(8, pct)}%` }}
-                            className="h-full rounded-full bg-gradient-to-r from-[#f9de7a] to-[#c98b18]"
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                  </div>
-                </div>
-              </div>
-
-              {/* Order Status Distribution */}
-              <div className="rounded-3xl border border-[#d6b67c] bg-white p-5 shadow">
-                <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
-                  Order Status Distribution
-                </h2>
-                <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  {ORDER_STATUSES.map((st) => {
-                    const cnt = orders.filter((o) => o.status === st).length;
-                    return (
-                      <div
-                        key={st}
-                        className="rounded-xl border border-[#e6d7bd] bg-[#fbf4e4] p-3 text-center"
-                      >
-                        <p className="text-xs font-semibold text-[#5c3a12]">
-                          {st}
-                        </p>
-                        <p className="mt-1 font-serif-luxury text-xl font-bold text-[#241305]">
-                          {cnt}
-                        </p>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* 16. STAFF MANAGEMENT (HANGING BUTTON + POPUP MODAL) */}
-          {section === "staff" && (
-            <div className="space-y-4 pb-20">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs font-semibold text-[#6d4f28]">
-                  Manage {staff.length} staff members &amp; role-based module
-                  access
-                </p>
                 <button
                   type="button"
-                  onClick={() => setStaffModalOpen(true)}
-                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
+                  onClick={() => navigate("/")}
+                  className="gold-pill-gradient rounded-full px-4 py-2 text-xs font-bold text-[#1a0d04] shadow"
                 >
-                  <Plus className="h-4 w-4" /> Create Staff
+                  Preview Website →
                 </button>
               </div>
 
-              <div className="space-y-3">
-                {staff.map((st) => (
-                  <div
-                    key={st.id}
-                    className="rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div>
-                        <p className="text-sm font-bold text-[#241305]">
-                          {st.name} ({st.id})
-                        </p>
-                        <p className="text-[#6d4f28]">
-                          {st.role} • {st.email}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateStaff(st.id, { active: !st.active })
-                          }
-                          className={`rounded-full px-3 py-1 font-bold ${
-                            st.active
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-rose-100 text-rose-800"
-                          }`}
-                        >
-                          {st.active ? "Active" : "Disabled"}
-                        </button>
-                        {st.id !== "STF-01" && (
-                          <button
-                            type="button"
-                            onClick={() => deleteStaff(st.id)}
-                            className="rounded-full bg-rose-100 px-3 py-1 font-bold text-rose-700"
-                          >
-                            Delete
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                    <p className="mt-2 text-[11px] text-[#6d4f28]">
-                      Access:{" "}
-                      <span className="font-semibold text-[#241305]">
-                        {st.permissions.join(", ")}
-                      </span>
-                    </p>
-                  </div>
-                ))}
-              </div>
-
-              {/* Hanging + Create Staff Button */}
-              <button
-                type="button"
-                onClick={() => setStaffModalOpen(true)}
-                className="gold-pill-gradient fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#fff2b2] px-5 py-3.5 text-sm font-bold text-[#1a0d04] shadow-2xl transition hover:scale-105 active:scale-95"
-              >
-                <Plus className="h-5 w-5 stroke-[2.5]" /> Create Staff
-              </button>
-            </div>
-          )}
-
-          {/* 17. WEBSITE SETTINGS (ALL-IN-ONE: LOGO, BANNERS, FOOTER, MAIL, SOCIAL, POLICIES, COPYRIGHTS) */}
-          {section === "settings" && (
-            <div className="space-y-6">
-              {/* 1. Logo & Tagline */}
+              {/* Tab 1: General Settings (Logo & Brand Tagline) */}
+              {settingsTab === "general" && (
               <div className="rounded-2xl border border-[#d6b67c] bg-white p-5 shadow">
                 <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
                   Logo &amp; Brand Tagline
@@ -2516,8 +2608,10 @@ export function AdminPage() {
                   />
                 </div>
               </div>
+              )}
 
               {/* 2. Hero Banners (Edit, Delete & Upload New) */}
+              {settingsTab === "banner" && (
               <div className="rounded-2xl border border-[#d6b67c] bg-white p-5 shadow">
                 <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
                   Hero Banners (Edit, Delete &amp; Upload New)
@@ -2656,8 +2750,10 @@ export function AdminPage() {
                   ))}
                 </div>
               </div>
+              )}
 
               {/* 3. Footer Address, Mail, Phone, Social Media & Copyright */}
+              {(settingsTab === "footer" || settingsTab === "social") && (
               <div className="rounded-2xl border border-[#d6b67c] bg-white p-5 shadow">
                 <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
                   Footer Address, Email, Social Media &amp; Copyrights
@@ -2745,8 +2841,10 @@ export function AdminPage() {
                   </div>
                 </div>
               </div>
+              )}
 
               {/* 4. Policies (Edit & Delete Only — No Upload Document overlap) */}
+              {settingsTab === "policies" && (
               <div className="rounded-2xl border border-[#d6b67c] bg-white p-5 shadow">
                 <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
                   Policies (Privacy, Terms &amp; Conditions, Refund &amp; Return)
@@ -2819,6 +2917,7 @@ export function AdminPage() {
                   })}
                 </div>
               </div>
+              )}
             </div>
           )}
         </main>
@@ -2938,132 +3037,6 @@ export function AdminPage() {
                   className="gold-pill-gradient flex-1 rounded-full py-3 text-sm font-bold text-[#1a0d04] shadow-lg"
                 >
                   {editingReviewId ? "Update Review" : "Save Review"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* CREATE STAFF & ROLE-BASED ACCESS POPUP MODAL */}
-      {staffModalOpen && (
-        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 sm:p-5">
-          <div className="max-h-[90dvh] w-full max-w-xl overflow-y-auto rounded-3xl border-2 border-[#e6b34c]/60 bg-[#fffdf8] p-5 text-[#1f1206] shadow-2xl sm:p-6">
-            <div className="flex items-center justify-between border-b border-[#efe4cf] pb-3">
-              <h2 className="font-serif-luxury text-xl font-bold text-[#241305]">
-                Create Staff &amp; Role-Based Access
-              </h2>
-              <button
-                type="button"
-                onClick={() => setStaffModalOpen(false)}
-                className="rounded-full p-1.5 text-[#5c3a12] hover:bg-[#f0e3c8]"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (!staffForm.name.trim()) return;
-                addStaff({
-                  name: staffForm.name.trim(),
-                  email: staffForm.email.trim() || "staff@turiya.in",
-                  role: staffForm.role,
-                  permissions: staffForm.permissions,
-                  active: true,
-                });
-                setStaffForm({
-                  name: "",
-                  email: "",
-                  role: "Support Lead",
-                  permissions: ["dashboard", "orders", "support", "reviews"],
-                });
-                setStaffModalOpen(false);
-              }}
-              className="mt-4 space-y-4"
-            >
-              <input
-                type="text"
-                required
-                value={staffForm.name}
-                onChange={(e) =>
-                  setStaffForm({ ...staffForm, name: e.target.value })
-                }
-                placeholder="Staff Full Name *"
-                className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
-              />
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <input
-                  type="email"
-                  value={staffForm.email}
-                  onChange={(e) =>
-                    setStaffForm({ ...staffForm, email: e.target.value })
-                  }
-                  placeholder="Staff Email"
-                  className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
-                />
-                <select
-                  value={staffForm.role}
-                  onChange={(e) =>
-                    setStaffForm({ ...staffForm, role: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
-                >
-                  <option>Super Admin</option>
-                  <option>Store Manager</option>
-                  <option>Support Lead</option>
-                  <option>Inventory Manager</option>
-                  <option>Order Coordinator</option>
-                </select>
-              </div>
-
-              <div>
-                <p className="mb-2 text-xs font-bold uppercase text-[#6d4f28]">
-                  Module Permissions (Role-Based Access)
-                </p>
-                <div className="flex flex-wrap gap-2">
-                  {allSidebarItems.map((mod) => {
-                    const checked = staffForm.permissions.includes(mod.id);
-                    return (
-                      <button
-                        key={mod.id}
-                        type="button"
-                        onClick={() =>
-                          setStaffForm((prev) => ({
-                            ...prev,
-                            permissions: checked
-                              ? prev.permissions.filter((p) => p !== mod.id)
-                              : [...prev.permissions, mod.id],
-                          }))
-                        }
-                        className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                          checked
-                            ? "bg-[#351e09] text-[#f9de7a]"
-                            : "border border-[#d6b67c] bg-[#fbf4e4] text-[#5c3a12]"
-                        }`}
-                      >
-                        {checked ? "✓ " : "+ "}
-                        {mod.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex gap-3 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setStaffModalOpen(false)}
-                  className="flex-1 rounded-full border border-[#d6b67c] py-3 text-sm font-bold text-[#5c3a12]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="gold-pill-gradient flex-1 rounded-full py-3 text-sm font-bold text-[#1a0d04] shadow-lg"
-                >
-                  Create Staff Member
                 </button>
               </div>
             </form>
