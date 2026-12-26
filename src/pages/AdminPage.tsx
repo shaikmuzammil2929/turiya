@@ -57,6 +57,8 @@ type AdminSection =
   | "customers"
   | "payments"
   | "offers"
+  | "groceries-mgmt"
+  | "wooden-mgmt"
   | "clothing"
   | "support"
   | "reviews"
@@ -267,7 +269,10 @@ export function AdminPage() {
     { code: "FESTIVE15", discount: "15% OFF", minOrder: 999, active: true },
     { code: "CRAFT100", discount: "₹100 OFF", minOrder: 799, active: true },
   ]);
+  const [couponModalOpen, setCouponModalOpen] = useState(false);
+  const [editingCouponCode, setEditingCouponCode] = useState<string | null>(null);
   const [newCoupon, setNewCoupon] = useState({ code: "", discount: "", minOrder: 499 });
+  const [mgmtSubFilter, setMgmtSubFilter] = useState<string>("all");
 
   // Reviews Modal / Form
   const [reviewModalOpen, setReviewModalOpen] = useState(false);
@@ -344,6 +349,8 @@ export function AdminPage() {
     { id: "customers", label: "Customers", icon: Users },
     { id: "payments", label: "Payments & Transactions", icon: CreditCard },
     { id: "offers", label: "Offers & Coupons", icon: Percent },
+    { id: "groceries-mgmt", label: "Groceries Management", icon: ShoppingBag },
+    { id: "wooden-mgmt", label: "Etikoppaka Wooden", icon: Package },
     { id: "clothing", label: "Clothing Management", icon: Shirt },
     {
       id: "support",
@@ -357,14 +364,16 @@ export function AdminPage() {
     { id: "settings", label: "Website Settings", icon: Settings },
   ];
 
-  const sidebarItems = activeStaff
-    ? allSidebarItems.filter((item) =>
-        activeStaff.permissions.includes(item.id)
-      )
-    : allSidebarItems;
+  const sidebarItems =
+    activeStaff && activeStaff.role !== "Super Admin"
+      ? allSidebarItems.filter((item) =>
+          activeStaff.permissions.includes(item.id)
+        )
+      : allSidebarItems;
 
   const handleSelectSection = (id: AdminSection) => {
     setSection(id);
+    setMgmtSubFilter("all");
     setSidebarOpen(false);
     if (id === "support") markAdminChatRead();
   };
@@ -1322,25 +1331,42 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* 3 & 11. PRODUCTS & CLOTHING MANAGEMENT */}
-          {(section === "products" || section === "clothing") && (
+          {/* 3 & 11. PRODUCTS, GROCERIES, WOODEN & CLOTHING MANAGEMENT (WITH SEPARATE KIDS/WOMEN/MEN TABS) */}
+          {(section === "products" ||
+            section === "clothing" ||
+            section === "groceries-mgmt" ||
+            section === "wooden-mgmt") && (() => {
+            const activeCatScope =
+              section === "clothing"
+                ? "clothing"
+                : section === "groceries-mgmt"
+                ? "groceries"
+                : section === "wooden-mgmt"
+                ? "wooden"
+                : null;
+            const scopeSubs = activeCatScope
+              ? subcategories
+                  .filter((s) => s.categoryId === activeCatScope && s.active)
+                  .sort((a, b) => a.sortOrder - b.sortOrder)
+              : [];
+            const scopedProducts = products.filter((p) => {
+              if (activeCatScope && p.category !== activeCatScope) return false;
+              if (mgmtSubFilter !== "all" && p.subcategory !== mgmtSubFilter)
+                return false;
+              return true;
+            });
+
+            return (
             <div className="space-y-4 pb-20">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-xs font-semibold text-[#6d4f28]">
-                  Showing{" "}
-                  {
-                    products.filter((p) =>
-                      section === "clothing" ? p.category === "clothing" : true
-                    ).length
-                  }{" "}
-                  products • Tap New Product to add with multiple photos
+                  Showing {scopedProducts.length} product(s) • Tap New Product
+                  to add with multiple photos
                 </p>
                 <button
                   type="button"
                   onClick={() =>
-                    openNewProductModal(
-                      section === "clothing" ? "clothing" : undefined
-                    )
+                    openNewProductModal(activeCatScope || undefined)
                   }
                   className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
                 >
@@ -1348,12 +1374,46 @@ export function AdminPage() {
                 </button>
               </div>
 
+              {/* Separate Subcategory Tabs (Kids / Women / Men for Clothing, etc.) */}
+              {scopeSubs.length > 0 && (
+                <div className="no-scrollbar flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMgmtSubFilter("all")}
+                    className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                      mgmtSubFilter === "all"
+                        ? "bg-[#351e09] text-[#f9de7a]"
+                        : "border border-[#d6b67c] bg-white text-[#241305]"
+                    }`}
+                  >
+                    All ({products.filter((p) => p.category === activeCatScope).length})
+                  </button>
+                  {scopeSubs.map((sub) => {
+                    const cnt = products.filter(
+                      (p) =>
+                        p.category === activeCatScope &&
+                        p.subcategory === sub.id
+                    ).length;
+                    return (
+                      <button
+                        key={sub.id}
+                        type="button"
+                        onClick={() => setMgmtSubFilter(sub.id)}
+                        className={`rounded-full px-4 py-1.5 text-xs font-bold transition ${
+                          mgmtSubFilter === sub.id
+                            ? "bg-[#351e09] text-[#f9de7a] shadow"
+                            : "border border-[#d6b67c] bg-white text-[#241305]"
+                        }`}
+                      >
+                        {sub.name} ({cnt})
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+
               <div className="space-y-2.5">
-                {products
-                  .filter((p) =>
-                    section === "clothing" ? p.category === "clothing" : true
-                  )
-                  .map((p) => (
+                {scopedProducts.map((p) => (
                     <div
                       key={p.id}
                       className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-3.5 text-xs shadow-xs"
@@ -1423,16 +1483,15 @@ export function AdminPage() {
               <button
                 type="button"
                 onClick={() =>
-                  openNewProductModal(
-                    section === "clothing" ? "clothing" : undefined
-                  )
+                  openNewProductModal(activeCatScope || undefined)
                 }
                 className="gold-pill-gradient fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#fff2b2] px-5 py-3.5 text-sm font-bold text-[#1a0d04] shadow-2xl transition hover:scale-105 active:scale-95"
               >
                 <Plus className="h-5 w-5 stroke-[2.5]" /> New Product
               </button>
             </div>
-          )}
+            );
+          })()}
 
           {/* 4. INVENTORY */}
           {section === "inventory" && (
@@ -1591,85 +1650,110 @@ export function AdminPage() {
             </div>
           )}
 
-          {/* 9. OFFERS & COUPONS */}
+          {/* 9. OFFERS & COUPONS (EDIT, DELETE & HANGING ADD COUPON BUTTON) */}
           {section === "offers" && (
-            <div className="space-y-5">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (!newCoupon.code.trim()) return;
-                  setCoupons([
-                    ...coupons,
-                    {
-                      code: newCoupon.code.toUpperCase(),
-                      discount: newCoupon.discount || "10% OFF",
-                      minOrder: newCoupon.minOrder,
-                      active: true,
-                    },
-                  ]);
-                  setNewCoupon({ code: "", discount: "", minOrder: 499 });
-                  showToast("Coupon created!");
-                }}
-                className="grid grid-cols-1 gap-3 rounded-2xl border border-[#d6b67c] bg-white p-5 shadow sm:grid-cols-4"
-              >
-                <input
-                  type="text"
-                  required
-                  value={newCoupon.code}
-                  onChange={(e) =>
-                    setNewCoupon({ ...newCoupon, code: e.target.value })
-                  }
-                  placeholder="Coupon Code"
-                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
-                />
-                <input
-                  type="text"
-                  required
-                  value={newCoupon.discount}
-                  onChange={(e) =>
-                    setNewCoupon({ ...newCoupon, discount: e.target.value })
-                  }
-                  placeholder="Discount (e.g. 20% OFF)"
-                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
-                />
-                <input
-                  type="number"
-                  value={newCoupon.minOrder}
-                  onChange={(e) =>
-                    setNewCoupon({
-                      ...newCoupon,
-                      minOrder: Number(e.target.value),
-                    })
-                  }
-                  placeholder="Min Order ₹"
-                  className="rounded-xl border border-[#dfd2bc] px-3 py-2 text-sm"
-                />
+            <div className="space-y-4 pb-20">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs font-semibold text-[#6d4f28]">
+                  Manage {coupons.length} active promotional coupons
+                </p>
                 <button
-                  type="submit"
-                  className="gold-pill-gradient rounded-xl py-2 text-sm font-bold text-[#1a0d04]"
+                  type="button"
+                  onClick={() => {
+                    setEditingCouponCode(null);
+                    setNewCoupon({ code: "", discount: "", minOrder: 499 });
+                    setCouponModalOpen(true);
+                  }}
+                  className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
                 >
-                  + Add Coupon
+                  <Plus className="h-4 w-4" /> Add Coupon
                 </button>
-              </form>
+              </div>
 
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 {coupons.map((cp) => (
                   <div
                     key={cp.code}
-                    className="rounded-2xl border border-[#d6b67c] bg-white p-4 shadow-xs"
+                    className="flex flex-col justify-between rounded-2xl border border-[#d6b67c] bg-white p-4 shadow-xs"
                   >
-                    <p className="text-base font-extrabold text-[#8f5b12]">
-                      {cp.code}
-                    </p>
-                    <p className="text-sm font-bold text-[#241305]">
-                      {cp.discount}
-                    </p>
-                    <p className="text-xs text-[#6d4f28]">
-                      Min Order: ₹{cp.minOrder}
-                    </p>
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <p className="text-base font-extrabold text-[#8f5b12]">
+                          {cp.code}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCoupons((prev) =>
+                              prev.map((x) =>
+                                x.code === cp.code
+                                  ? { ...x, active: !x.active }
+                                  : x
+                              )
+                            )
+                          }
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                            cp.active
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-rose-100 text-rose-800"
+                          }`}
+                        >
+                          {cp.active ? "Active" : "Paused"}
+                        </button>
+                      </div>
+                      <p className="mt-1 text-sm font-bold text-[#241305]">
+                        {cp.discount}
+                      </p>
+                      <p className="text-xs text-[#6d4f28]">
+                        Min Order: ₹{cp.minOrder}
+                      </p>
+                    </div>
+
+                    <div className="mt-3 flex gap-2 border-t border-[#f0e3c8] pt-2.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingCouponCode(cp.code);
+                          setNewCoupon({
+                            code: cp.code,
+                            discount: cp.discount,
+                            minOrder: cp.minOrder,
+                          });
+                          setCouponModalOpen(true);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold text-[#8f5b12]"
+                      >
+                        <Pencil className="h-3 w-3" /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCoupons((prev) =>
+                            prev.filter((x) => x.code !== cp.code)
+                          );
+                          showToast(`Coupon ${cp.code} deleted`);
+                        }}
+                        className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-3 py-1 font-bold text-rose-700"
+                      >
+                        <Trash2 className="h-3 w-3" /> Delete
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
+
+              {/* Hanging + Add Coupon Button */}
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingCouponCode(null);
+                  setNewCoupon({ code: "", discount: "", minOrder: 499 });
+                  setCouponModalOpen(true);
+                }}
+                className="gold-pill-gradient fixed right-5 bottom-5 z-40 inline-flex items-center gap-2 rounded-full border-2 border-[#fff2b2] px-5 py-3.5 text-sm font-bold text-[#1a0d04] shadow-2xl transition hover:scale-105 active:scale-95"
+              >
+                <Plus className="h-5 w-5 stroke-[2.5]" /> Add Coupon
+              </button>
             </div>
           )}
 
@@ -3152,6 +3236,123 @@ export function AdminPage() {
                   className="gold-pill-gradient flex-1 rounded-full py-3 text-sm font-bold text-[#1a0d04] shadow-lg"
                 >
                   {editingCatId ? "Update Category" : "Save Category"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+      {/* ADD / EDIT COUPON POPUP MODAL */}
+      {couponModalOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/75 p-3 sm:p-5">
+          <div className="w-full max-w-md rounded-3xl border-2 border-[#e6b34c]/60 bg-[#fffdf8] p-5 text-[#1f1206] shadow-2xl sm:p-6">
+            <div className="flex items-center justify-between border-b border-[#efe4cf] pb-3">
+              <h2 className="font-serif-luxury text-xl font-bold text-[#241305]">
+                {editingCouponCode ? "Edit Coupon" : "Add New Coupon"}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setCouponModalOpen(false)}
+                className="rounded-full p-1.5 text-[#5c3a12] hover:bg-[#f0e3c8]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!newCoupon.code.trim()) return;
+                const upper = newCoupon.code.trim().toUpperCase();
+                if (editingCouponCode) {
+                  setCoupons((prev) =>
+                    prev.map((x) =>
+                      x.code === editingCouponCode
+                        ? {
+                            ...x,
+                            code: upper,
+                            discount: newCoupon.discount || "10% OFF",
+                            minOrder: Number(newCoupon.minOrder) || 0,
+                          }
+                        : x
+                    )
+                  );
+                  showToast(`Coupon ${upper} updated`);
+                } else {
+                  setCoupons((prev) => [
+                    {
+                      code: upper,
+                      discount: newCoupon.discount || "10% OFF",
+                      minOrder: Number(newCoupon.minOrder) || 0,
+                      active: true,
+                    },
+                    ...prev,
+                  ]);
+                  showToast(`Coupon ${upper} created`);
+                }
+                setCouponModalOpen(false);
+              }}
+              className="mt-4 space-y-3"
+            >
+              <div>
+                <label className="block text-xs font-bold text-[#5c3a12]">
+                  Coupon Code *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCoupon.code}
+                  onChange={(e) =>
+                    setNewCoupon({ ...newCoupon, code: e.target.value })
+                  }
+                  placeholder="e.g., TURIYA20"
+                  className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm uppercase"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#5c3a12]">
+                  Discount *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCoupon.discount}
+                  onChange={(e) =>
+                    setNewCoupon({ ...newCoupon, discount: e.target.value })
+                  }
+                  placeholder="e.g., 20% OFF or ₹150 OFF"
+                  className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-[#5c3a12]">
+                  Minimum Order (₹)
+                </label>
+                <input
+                  type="number"
+                  value={newCoupon.minOrder}
+                  onChange={(e) =>
+                    setNewCoupon({
+                      ...newCoupon,
+                      minOrder: Number(e.target.value),
+                    })
+                  }
+                  className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-white px-3.5 py-2.5 text-sm"
+                />
+              </div>
+              <div className="flex gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setCouponModalOpen(false)}
+                  className="flex-1 rounded-full border border-[#d6b67c] py-3 text-sm font-bold text-[#5c3a12]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="gold-pill-gradient flex-1 rounded-full py-3 text-sm font-bold text-[#1a0d04] shadow-lg"
+                >
+                  {editingCouponCode ? "Update Coupon" : "Save Coupon"}
                 </button>
               </div>
             </form>
