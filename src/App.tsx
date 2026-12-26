@@ -11,6 +11,7 @@ import { TuriyaHeader } from "./components/TuriyaHeader";
 import { TuriyaFooter } from "./components/TuriyaFooter";
 import { Footer } from "./components/Footer";
 import { SupportChatModal } from "./components/SupportChatModal";
+import { FloatingCartWidget } from "./components/FloatingCartWidget";
 import { HomePage } from "./pages/HomePage";
 import { CategoriesPage } from "./pages/CategoriesPage";
 import { ShopPage } from "./pages/ShopPage";
@@ -97,6 +98,7 @@ function AppShell() {
       </main>
 
       <Footer />
+      <FloatingCartWidget />
       <SupportChatModal />
       <TuriyaFooter />
     </div>
