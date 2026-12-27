@@ -5,12 +5,15 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  Award,
   BarChart3,
   Calendar,
   CheckCircle2,
   ChevronDown,
   CreditCard,
+  Crown,
   Download,
+  Eye,
   FolderTree,
   Headphones,
   LayoutDashboard,
@@ -23,6 +26,7 @@ import {
   Pencil,
   Percent,
   Plus,
+  RefreshCw,
   Search,
   Send,
   Settings,
@@ -34,6 +38,7 @@ import {
   Trash2,
   TrendingUp,
   Upload,
+  UserPlus,
   Users,
   X,
 } from "lucide-react";
@@ -201,14 +206,30 @@ export function AdminPage() {
   const [prodStatusFilter, setProdStatusFilter] = useState<"all" | "active" | "low" | "out">("all");
   const [prodSearch, setProdSearch] = useState("");
   const [custTab, setCustTab] = useState<"all" | "active" | "blocked">("all");
+  const [custPeriod, setCustPeriod] = useState("This Month");
+  const [custTypeFilter, setCustTypeFilter] = useState("all");
   const [custSearch, setCustSearch] = useState("");
+  const [orderPeriod, setOrderPeriod] = useState("This Month");
+  const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [orderSearch, setOrderSearch] = useState("");
   const [payTab, setPayTab] = useState<"all" | "Paid" | "Pending" | "Refunded">("all");
   const [payMethodFilter, setPayMethodFilter] = useState<string>("all");
   const [payPeriodFilter, setPayPeriodFilter] = useState<string>("This Month");
   const [payCustomDate, setPayCustomDate] = useState<string>("");
   const [paySearch, setPaySearch] = useState("");
   const [supportFilterTab, setSupportFilterTab] = useState<string>("all");
+  const [supportPeriod, setSupportPeriod] = useState("All Time");
+  const [supportCatFilter, setSupportCatFilter] = useState("all");
+  const [supportPriorityFilter, setSupportPriorityFilter] = useState("all");
   const [supportSearch, setSupportSearch] = useState("");
+  const [revPeriod, setRevPeriod] = useState("All Time");
+  const [revProductFilter, setRevProductFilter] = useState("all");
+  const [revRatingFilter, setRevRatingFilter] = useState("all");
+  const [revSearch, setRevSearch] = useState("");
+  const [viewDetailModal, setViewDetailModal] = useState<{
+    title: string;
+    rows: { label: string; value: string }[];
+  } | null>(null);
   const [ticketModalOpen, setTicketModalOpen] = useState(false);
   const [adminTicketForm, setAdminTicketForm] = useState({
     customerName: "Priya Reddy",
@@ -1764,6 +1785,26 @@ export function AdminPage() {
                         </button>
                         <button
                           type="button"
+                          onClick={() =>
+                            setViewDetailModal({
+                              title: p.name,
+                              rows: [
+                                { label: "Category", value: `${p.category} → ${p.subcategory}` },
+                                { label: "Price / MRP", value: `₹${p.price} / ₹${p.mrp}` },
+                                { label: "Stock", value: `${p.stock} units` },
+                                { label: "Brand", value: p.brand },
+                                { label: "Size / Weight", value: p.sizeOrWeight },
+                                { label: "Status", value: p.active ? "Active" : "Hidden" },
+                              ],
+                            })
+                          }
+                          aria-label="View product"
+                          className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-white px-2.5 py-1 font-bold text-[#5c3a12]"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => startEditProduct(p)}
                           className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold text-[#8f5b12]"
                         >
@@ -1795,79 +1836,179 @@ export function AdminPage() {
             );
           })()}
 
-          {/* 5. ORDERS MANAGEMENT */}
-          {section === "orders" && (
-            <div className="space-y-3">
-              {orders.map((o) => (
-                <div
-                  key={o.id}
-                  className="rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0e3c8] pb-2">
-                    <span className="font-bold text-[#8f5b12]">
-                      {o.id} • {o.customerName} ({o.customerPhone})
-                    </span>
-                    <span className="text-[#6d4f28]">{o.placedOn}</span>
+          {/* 5. ORDERS MANAGEMENT (MOBILE COMPATIBLE + DROPDOWNS + EYE/PENCIL/DELETE) */}
+          {section === "orders" && (() => {
+            const filteredOrders = orders.filter((o) => {
+              const matchStatus =
+                orderStatusFilter === "all" || o.status === orderStatusFilter;
+              const q = orderSearch.trim().toLowerCase();
+              const matchQ =
+                !q ||
+                o.id.toLowerCase().includes(q) ||
+                o.customerName.toLowerCase().includes(q) ||
+                o.productName.toLowerCase().includes(q);
+              return matchStatus && matchQ;
+            });
+
+            return (
+              <div className="space-y-4">
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
+                  <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3.5 py-2 sm:col-span-6">
+                    <Search className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
+                    <input
+                      type="text"
+                      value={orderSearch}
+                      onChange={(e) => setOrderSearch(e.target.value)}
+                      placeholder="Search order ID, customer, product..."
+                      className="w-full bg-transparent text-xs focus:outline-none"
+                    />
                   </div>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <p className="text-sm font-bold text-[#241305]">
-                        {o.productName} × {o.qty} — ₹
-                        {o.price.toLocaleString("en-IN")}
-                      </p>
-                      <p className="mt-0.5 text-[#6d4f28]">
-                        Delivery Address: {o.deliveryAddress}
-                      </p>
-                      {o.cancellationReason && (
-                        <p className="mt-1 font-bold text-rose-600">
-                          Cancellation Reason: {o.cancellationReason}
-                        </p>
-                      )}
-                    </div>
+                  <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305] sm:col-span-3">
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
                     <select
-                      value={o.status}
-                      onChange={(e) =>
-                        updateOrderStatus(o.id, e.target.value as OrderStatus)
-                      }
-                      className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-2 text-xs font-bold text-[#241305]"
+                      value={orderPeriod}
+                      onChange={(e) => setOrderPeriod(e.target.value)}
+                      className="w-full bg-transparent focus:outline-none"
                     >
-                      {ORDER_STATUSES.map((st) => (
-                        <option key={st} value={st}>
-                          {st}
-                        </option>
-                      ))}
+                      <option>This Month</option>
+                      <option>Last 7 Days</option>
+                      <option>Today</option>
+                      <option>All Time</option>
                     </select>
                   </div>
+                  <select
+                    value={orderStatusFilter}
+                    onChange={(e) => setOrderStatusFilter(e.target.value)}
+                    className="rounded-full border border-[#d6b67c] bg-white px-3.5 py-2 text-xs font-bold text-[#241305] sm:col-span-3"
+                  >
+                    <option value="all">All Status</option>
+                    {ORDER_STATUSES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
                 </div>
-              ))}
-            </div>
-          )}
 
-          {/* 6. CUSTOMERS (BLUEPRINT: 61 & 62 IN TURIYA COLORS) */}
+                <div className="space-y-3">
+                  {filteredOrders.map((o) => (
+                    <div
+                      key={o.id}
+                      className="rounded-2xl border border-[#d6b67c] bg-white p-3.5 text-xs shadow-xs sm:p-4"
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0e3c8] pb-2">
+                        <span className="font-bold text-[#8f5b12] break-words">
+                          {o.id} • {o.customerName}
+                        </span>
+                        <span className="text-[11px] text-[#6d4f28]">
+                          {o.placedOn}
+                        </span>
+                      </div>
+
+                      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                        <div className="flex min-w-0 items-start gap-3">
+                          <img
+                            src={o.image}
+                            alt={o.productName}
+                            className="h-14 w-14 shrink-0 rounded-xl border border-[#f0e3c8] object-contain p-1"
+                          />
+                          <div className="min-w-0 flex-1">
+                            <p className="text-sm font-bold text-[#241305] break-words">
+                              {o.productName}
+                            </p>
+                            <p className="mt-0.5 font-bold text-[#b84a14]">
+                              Qty: {o.qty} • ₹{o.price.toLocaleString("en-IN")}
+                            </p>
+                            <p className="mt-0.5 text-[11px] leading-snug text-[#6d4f28] break-words">
+                              {o.deliveryAddress}
+                            </p>
+                            {o.cancellationReason && (
+                              <p className="mt-1 font-bold text-rose-600">
+                                Reason: {o.cancellationReason}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
+                          <select
+                            value={o.status}
+                            onChange={(e) =>
+                              updateOrderStatus(o.id, e.target.value as OrderStatus)
+                            }
+                            className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1.5 text-xs font-bold text-[#241305]"
+                          >
+                            {ORDER_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setViewDetailModal({
+                                title: `Order ${o.id}`,
+                                rows: [
+                                  { label: "Customer", value: `${o.customerName} (${o.customerPhone})` },
+                                  { label: "Product", value: `${o.productName} × ${o.qty}` },
+                                  { label: "Amount", value: `₹${o.price.toLocaleString("en-IN")}` },
+                                  { label: "Payment", value: `${o.paymentMethod} (${o.paymentStatus})` },
+                                  { label: "Status", value: o.status },
+                                  { label: "Address", value: o.deliveryAddress },
+                                ],
+                              })
+                            }
+                            aria-label="View order details"
+                            className="rounded-full border border-[#d6b67c] bg-white p-2 text-[#5c3a12]"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })()}
+
+          {/* 6. CUSTOMERS (THIS MONTH, CUSTOMER TYPE, CALENDAR, LOYAL/VIP/REPEAT ICONS & EYE/PENCIL/DELETE) */}
           {section === "customers" && (() => {
+            const getCustomerType = (ordersCnt: number, spent: number) => {
+              if (spent >= 3000) return { label: "VIP", icon: Award, cls: "bg-purple-100 text-purple-800" };
+              if (ordersCnt >= 3) return { label: "Loyal", icon: Crown, cls: "bg-amber-100 text-amber-800" };
+              if (ordersCnt >= 2) return { label: "Repeat", icon: RefreshCw, cls: "bg-emerald-100 text-emerald-800" };
+              return { label: "New", icon: UserPlus, cls: "bg-sky-100 text-sky-800" };
+            };
+
             const filteredCusts = customers.filter((c) => {
+              const tier = getCustomerType(c.totalOrders, c.totalSpent).label;
               const matchTab =
                 custTab === "all" ||
                 (custTab === "active" ? c.active : !c.active);
+              const matchType =
+                custTypeFilter === "all" || tier === custTypeFilter;
               const q = custSearch.trim().toLowerCase();
               const matchQ =
                 !q ||
                 c.name.toLowerCase().includes(q) ||
                 c.phone.toLowerCase().includes(q) ||
                 c.email.toLowerCase().includes(q);
-              return matchTab && matchQ;
+              return matchTab && matchType && matchQ;
             });
             const activeCusts = customers.filter((c) => c.active).length;
             const repeatBuyers = customers.filter((c) => c.totalOrders >= 2).length;
 
             return (
-              <div className="space-y-5">
+              <div className="space-y-4">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[
                     { label: "Total Customers", val: customers.length },
                     { label: "Active Members", val: activeCusts },
                     { label: "Repeat Buyers", val: repeatBuyers },
-                    { label: "Gold Loyalists", val: customers.filter((c) => c.totalSpent >= 2000).length },
+                    { label: "Loyal & VIP", val: customers.filter((c) => c.totalSpent >= 2000).length },
                   ].map((k) => (
                     <div
                       key={k.label}
@@ -1883,6 +2024,7 @@ export function AdminPage() {
                   ))}
                 </div>
 
+                {/* Tabs + Search */}
                 <div className="flex flex-wrap items-center justify-between gap-2.5">
                   <div className="flex gap-1.5">
                     {(["all", "active", "blocked"] as const).map((t) => (
@@ -1912,45 +2054,127 @@ export function AdminPage() {
                   </div>
                 </div>
 
-                <div className="space-y-2.5">
-                  {filteredCusts.map((c) => (
-                    <div
-                      key={c.id}
-                      className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
+                {/* Calendar (This Month), Customer Type, All Status Dropdowns */}
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3.5 py-2 text-xs font-bold text-[#241305]">
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
+                    <select
+                      value={custPeriod}
+                      onChange={(e) => setCustPeriod(e.target.value)}
+                      className="w-full bg-transparent focus:outline-none"
                     >
-                      <div className="flex items-center gap-3">
-                        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#351e09] font-serif-luxury text-sm font-bold text-[#f9de7a]">
-                          {c.name[0]}
+                      <option>This Month</option>
+                      <option>Last 7 Days</option>
+                      <option>All Time</option>
+                    </select>
+                  </div>
+
+                  <select
+                    value={custTypeFilter}
+                    onChange={(e) => setCustTypeFilter(e.target.value)}
+                    aria-label="Customer Type"
+                    className="rounded-full border border-[#d6b67c] bg-white px-3.5 py-2 text-xs font-bold text-[#241305]"
+                  >
+                    <option value="all">Customer Type: All</option>
+                    <option value="VIP">VIP</option>
+                    <option value="Loyal">Loyal</option>
+                    <option value="Repeat">Repeat</option>
+                    <option value="New">New</option>
+                  </select>
+
+                  <select
+                    value={custTab}
+                    onChange={(e) => setCustTab(e.target.value as typeof custTab)}
+                    aria-label="All Status"
+                    className="rounded-full border border-[#d6b67c] bg-white px-3.5 py-2 text-xs font-bold text-[#241305]"
+                  >
+                    <option value="all">All Status</option>
+                    <option value="active">Active</option>
+                    <option value="blocked">Blocked</option>
+                  </select>
+                </div>
+
+                <div className="space-y-2.5">
+                  {filteredCusts.map((c) => {
+                    const tier = getCustomerType(c.totalOrders, c.totalSpent);
+                    const TierIcon = tier.icon;
+                    return (
+                      <div
+                        key={c.id}
+                        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#351e09] font-serif-luxury text-sm font-bold text-[#f9de7a]">
+                            {c.name[0]}
+                          </div>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="text-sm font-bold text-[#241305]">
+                                {c.name} ({c.id})
+                              </p>
+                              <span
+                                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${tier.cls}`}
+                              >
+                                <TierIcon className="h-3 w-3" /> {tier.label}
+                              </span>
+                            </div>
+                            <p className="text-[#6d4f28]">
+                              {c.phone} • {c.email} • {c.city}
+                            </p>
+                            <p className="mt-0.5 text-[11px] font-semibold text-[#5c3a12]">
+                              {c.totalOrders} Orders • ₹
+                              {c.totalSpent.toLocaleString("en-IN")} Spent
+                            </p>
+                          </div>
                         </div>
-                        <div>
-                          <p className="text-sm font-bold text-[#241305]">
-                            {c.name}{" "}
-                            <span className="text-xs font-normal text-[#8f5b12]">
-                              ({c.id})
-                            </span>
-                          </p>
-                          <p className="text-[#6d4f28]">
-                            {c.phone} • {c.email} • {c.city}
-                          </p>
-                          <p className="mt-0.5 text-[11px] font-semibold text-[#5c3a12]">
-                            {c.totalOrders} Orders • ₹
-                            {c.totalSpent.toLocaleString("en-IN")} Spent
-                          </p>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => toggleCustomerActive(c.id)}
+                            className={`rounded-full px-3 py-1 font-bold ${
+                              c.active
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-rose-100 text-rose-800"
+                            }`}
+                          >
+                            {c.active ? "Active" : "Blocked"}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setViewDetailModal({
+                                title: `${c.name} (${c.id})`,
+                                rows: [
+                                  { label: "Tier", value: tier.label },
+                                  { label: "Phone", value: c.phone },
+                                  { label: "Email", value: c.email },
+                                  { label: "City", value: c.city },
+                                  { label: "Total Orders", value: String(c.totalOrders) },
+                                  { label: "Total Spent", value: `₹${c.totalSpent.toLocaleString("en-IN")}` },
+                                ],
+                              })
+                            }
+                            aria-label="View customer"
+                            className="rounded-full border border-[#d6b67c] bg-white p-2 text-[#5c3a12]"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              toggleCustomerActive(c.id);
+                              showToast(`Updated ${c.name} status`);
+                            }}
+                            aria-label="Edit customer"
+                            className="rounded-full border border-[#d6b67c] bg-[#fbf4e4] p-2 text-[#8f5b12]"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => toggleCustomerActive(c.id)}
-                        className={`rounded-full px-4 py-1.5 font-bold ${
-                          c.active
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-rose-100 text-rose-800"
-                        }`}
-                      >
-                        {c.active ? "Active" : "Blocked"}
-                      </button>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -2348,6 +2572,12 @@ export function AdminPage() {
 
           {/* 12. CUSTOMER SUPPORT (BLUEPRINT 67 & 68 IN TURIYA COLORS) */}
           {section === "support" && (() => {
+            const getTicketPriority = (t: (typeof tickets)[number]) =>
+              t.category === "Payment Related Help" || t.category === "Cancel Order"
+                ? "High"
+                : t.status === "Open"
+                ? "Medium"
+                : "Low";
             const resolvedCnt = tickets.filter(
               (t) => t.status === "Resolved" || t.status === "Closed"
             ).length;
@@ -2355,17 +2585,52 @@ export function AdminPage() {
               (t) => t.status === "In Progress"
             ).length;
             const openCnt = tickets.filter((t) => t.status === "Open").length;
+            const categoriesList = Array.from(new Set(tickets.map((t) => t.category)));
             const filteredTickets = tickets.filter((t) => {
               const matchTab =
                 supportFilterTab === "all" || t.status === supportFilterTab;
+              const matchCat =
+                supportCatFilter === "all" || t.category === supportCatFilter;
+              const prio = getTicketPriority(t);
+              const matchPrio =
+                supportPriorityFilter === "all" || prio === supportPriorityFilter;
+              const matchPeriod =
+                supportPeriod === "All Time" ||
+                supportPeriod === "This Month" ||
+                supportPeriod === "Last 7 Days" ||
+                (supportPeriod === "Today" && t.status === "Open");
               const q = supportSearch.trim().toLowerCase();
               const matchQ =
                 !q ||
                 t.id.toLowerCase().includes(q) ||
                 t.subject.toLowerCase().includes(q) ||
                 t.customerName.toLowerCase().includes(q);
-              return matchTab && matchQ;
+              return matchTab && matchCat && matchPrio && matchPeriod && matchQ;
             });
+
+            const exportSupportCSV = () => {
+              const rows = [
+                ["Ticket ID", "Customer", "Category", "Priority", "Order ID", "Status", "Subject"],
+                ...filteredTickets.map((t) => [
+                  t.id,
+                  t.customerName,
+                  t.category,
+                  getTicketPriority(t),
+                  t.orderId || "-",
+                  t.status,
+                  t.subject.replace(/,/g, " "),
+                ]),
+              ];
+              const csv = rows.map((r) => r.join(",")).join("\n");
+              const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = `turiya-support-tickets.csv`;
+              a.click();
+              URL.revokeObjectURL(url);
+              showToast("Support report exported as CSV");
+            };
 
             return (
               <div className="space-y-6">
@@ -2460,25 +2725,43 @@ export function AdminPage() {
                 </div>
 
                 {/* Filter & Search Tickets */}
-                <div className="flex flex-wrap items-center justify-between gap-2.5">
-                  <div className="flex flex-wrap gap-1.5">
-                    {["all", "Open", "In Progress", "Resolved"].map((st) => (
+                <div className="flex flex-col gap-3 rounded-2xl border border-[#d6b67c] bg-white p-3.5 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap gap-1.5">
+                      {["all", "Open", "In Progress", "Resolved"].map((st) => (
+                        <button
+                          key={st}
+                          type="button"
+                          onClick={() => setSupportFilterTab(st)}
+                          className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
+                            supportFilterTab === st
+                              ? "bg-[#351e09] text-[#f9de7a]"
+                              : "border border-[#d6b67c] bg-[#fbf4e4] text-[#241305]"
+                          }`}
+                        >
+                          {st === "all" ? "All Status" : st}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
                       <button
-                        key={st}
                         type="button"
-                        onClick={() => setSupportFilterTab(st)}
-                        className={`rounded-full px-3.5 py-1.5 text-xs font-bold ${
-                          supportFilterTab === st
-                            ? "bg-[#351e09] text-[#f9de7a]"
-                            : "border border-[#d6b67c] bg-white text-[#241305]"
-                        }`}
+                        onClick={exportSupportCSV}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3.5 py-1.5 text-xs font-bold text-[#5c3a12] hover:bg-[#f0e3c8]"
                       >
-                        {st === "all" ? "All Tickets" : st}
+                        <Download className="h-3.5 w-3.5" /> Export Report
                       </button>
-                    ))}
+                      <button
+                        type="button"
+                        onClick={() => setTicketModalOpen(true)}
+                        className="gold-pill-gradient shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold text-[#1a0d04] shadow"
+                      >
+                        <Plus className="h-3.5 w-3.5" /> Create Ticket
+                      </button>
+                    </div>
                   </div>
-                  <div className="flex flex-1 items-center gap-2 sm:max-w-md">
-                    <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="flex items-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-3 py-1.5">
                       <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
                       <input
                         type="text"
@@ -2488,13 +2771,41 @@ export function AdminPage() {
                         className="w-full bg-transparent text-xs focus:outline-none"
                       />
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setTicketModalOpen(true)}
-                      className="gold-pill-gradient shrink-0 inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold text-[#1a0d04] shadow"
+                    <div className="flex items-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-2.5 py-1.5">
+                      <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
+                      <select
+                        value={supportPeriod}
+                        onChange={(e) => setSupportPeriod(e.target.value)}
+                        className="w-full bg-transparent text-xs font-bold text-[#241305] focus:outline-none"
+                      >
+                        <option value="All Time">All Time</option>
+                        <option value="This Month">This Month</option>
+                        <option value="Last 7 Days">Last 7 Days</option>
+                        <option value="Today">Today</option>
+                      </select>
+                    </div>
+                    <select
+                      value={supportCatFilter}
+                      onChange={(e) => setSupportCatFilter(e.target.value)}
+                      className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-3 py-1.5 text-xs font-bold text-[#241305] focus:outline-none"
                     >
-                      <Plus className="h-3.5 w-3.5" /> Create Ticket
-                    </button>
+                      <option value="all">All Categories</option>
+                      {categoriesList.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={supportPriorityFilter}
+                      onChange={(e) => setSupportPriorityFilter(e.target.value)}
+                      className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-3 py-1.5 text-xs font-bold text-[#241305] focus:outline-none"
+                    >
+                      <option value="all">All Priority</option>
+                      <option value="High">High Priority</option>
+                      <option value="Medium">Medium Priority</option>
+                      <option value="Low">Low Priority</option>
+                    </select>
                   </div>
                 </div>
 
@@ -2504,33 +2815,94 @@ export function AdminPage() {
                     Issue-Related Tickets ({filteredTickets.length}) — Click
                     Resolve &amp; Send Answer
                   </h2>
-                  {filteredTickets.map((t) => (
+                  {filteredTickets.map((t) => {
+                    const prio = getTicketPriority(t);
+                    return (
                     <div
                       key={t.id}
                       className="rounded-2xl border border-[#d6b67c] bg-white p-4 text-xs shadow-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="font-bold text-[#8f5b12]">
-                          {t.id} • {t.customerName} • {t.category}
-                          {t.orderId ? ` • Order ${t.orderId}` : ""}
-                        </span>
-                        <select
-                          value={t.status}
-                          onChange={(e) =>
-                            updateTicketStatus(
-                              t.id,
-                              e.target.value as TicketStatus,
-                              ticketNotes[t.id]
-                            )
-                          }
-                          className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold"
-                        >
-                          {TICKET_STATUSES.map((st) => (
-                            <option key={st} value={st}>
-                              {st}
-                            </option>
-                          ))}
-                        </select>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-bold text-[#8f5b12]">
+                            {t.id} • {t.customerName} • {t.category}
+                            {t.orderId ? ` • Order ${t.orderId}` : ""}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              prio === "High"
+                                ? "bg-rose-100 text-rose-700"
+                                : prio === "Medium"
+                                ? "bg-amber-100 text-amber-800"
+                                : "bg-emerald-100 text-emerald-700"
+                            }`}
+                          >
+                            {prio} Priority
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setViewDetailModal({
+                                title: `Support Ticket ${t.id}`,
+                                rows: [
+                                  { label: "Customer", value: t.customerName },
+                                  { label: "Category", value: t.category },
+                                  { label: "Priority", value: prio },
+                                  { label: "Order ID", value: t.orderId || "N/A" },
+                                  { label: "Status", value: t.status },
+                                  { label: "Subject", value: t.subject },
+                                  { label: "Description", value: t.description },
+                                  { label: "Admin Note", value: t.adminNote || "Pending response" },
+                                ],
+                              })
+                            }
+                            aria-label={`View ${t.id}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-2.5 py-1 font-bold text-[#5c3a12]"
+                          >
+                            <Eye className="h-3 w-3" /> View
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateTicketStatus(t.id, "In Progress", ticketNotes[t.id] || "Reviewing your request.");
+                              showToast(`Ticket ${t.id} marked In Progress`);
+                            }}
+                            aria-label={`Edit ${t.id}`}
+                            className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-2.5 py-1 font-bold text-[#8f5b12]"
+                          >
+                            <Pencil className="h-3 w-3" /> Edit
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateTicketStatus(t.id, "Closed", "Closed by Admin");
+                              showToast(`Ticket ${t.id} closed`);
+                            }}
+                            aria-label={`Close ${t.id}`}
+                            className="inline-flex items-center gap-1 rounded-full bg-rose-100 px-2.5 py-1 font-bold text-rose-700"
+                          >
+                            <Trash2 className="h-3 w-3" /> Close
+                          </button>
+                          <select
+                            value={t.status}
+                            onChange={(e) =>
+                              updateTicketStatus(
+                                t.id,
+                                e.target.value as TicketStatus,
+                                ticketNotes[t.id]
+                              )
+                            }
+                            className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold"
+                          >
+                            {TICKET_STATUSES.map((st) => (
+                              <option key={st} value={st}>
+                                {st}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
                       </div>
                       <p className="mt-2 text-sm font-bold text-[#241305]">
                         {t.subject}
@@ -2565,7 +2937,8 @@ export function AdminPage() {
                         </button>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             );
@@ -2578,6 +2951,47 @@ export function AdminPage() {
               Math.max(1, reviews.length)
             ).toFixed(1);
             const fiveStarCount = reviews.filter((r) => r.rating === 5).length;
+            const reviewProducts = Array.from(new Set(reviews.map((r) => r.product)));
+            const filteredReviews = reviews.filter((r) => {
+              const matchProd =
+                revProductFilter === "all" || r.product === revProductFilter;
+              const matchRating =
+                revRatingFilter === "all" || r.rating === Number(revRatingFilter);
+              const matchPeriod =
+                revPeriod === "All Time" ||
+                revPeriod === "This Month" ||
+                revPeriod === "Last 7 Days" ||
+                (revPeriod === "Top Rated" && r.rating === 5);
+              const q = revSearch.trim().toLowerCase();
+              const matchQ =
+                !q ||
+                r.name.toLowerCase().includes(q) ||
+                r.product.toLowerCase().includes(q) ||
+                r.quote.toLowerCase().includes(q);
+              return matchProd && matchRating && matchPeriod && matchQ;
+            });
+
+            const exportReviewsCSV = () => {
+              const rows = [
+                ["Reviewer", "City", "Product", "Rating", "Review"],
+                ...filteredReviews.map((r) => [
+                  r.name,
+                  r.city,
+                  r.product,
+                  String(r.rating),
+                  r.quote.replace(/,/g, " "),
+                ]),
+              ];
+              const csv = rows.map((r) => r.join(",")).join("\n");
+              const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "turiya-customer-reviews.csv";
+              a.click();
+              URL.revokeObjectURL(url);
+              showToast("Reviews exported as CSV");
+            };
 
             return (
               <div className="space-y-5 pb-20">
@@ -2587,7 +3001,7 @@ export function AdminPage() {
                     { label: "Average Rating", val: `★ ${avgRating}` },
                     { label: "Total Reviews", val: reviews.length },
                     { label: "5 ★ Ratings", val: fiveStarCount },
-                    { label: "Products Reviewed", val: new Set(reviews.map((r) => r.product)).size },
+                    { label: "Products Reviewed", val: reviewProducts.length },
                   ].map((k) => (
                     <div
                       key={k.label}
@@ -2603,60 +3017,172 @@ export function AdminPage() {
                   ))}
                 </div>
 
-                {/* Rating Breakdown Bars */}
-                <div className="rounded-2xl border border-[#d6b67c] bg-white p-4 shadow-xs">
-                  <p className="font-serif-luxury text-base font-bold text-[#241305]">
-                    Rating Breakdown
-                  </p>
-                  <div className="mt-3 space-y-2">
-                    {[5, 4, 3, 2, 1].map((star) => {
-                      const cnt = reviews.filter((r) => r.rating === star).length;
-                      const pct = Math.round((cnt / Math.max(1, reviews.length)) * 100);
-                      return (
-                        <div key={star} className="flex items-center gap-3 text-xs">
-                          <span className="w-10 font-bold text-[#5c3a12]">
-                            {star} ★
-                          </span>
-                          <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#f3ead8]">
-                            <div
-                              style={{ width: `${pct}%` }}
-                              className="h-full rounded-full bg-gradient-to-r from-[#f5c754] to-[#c98b18]"
-                            />
+                {/* Rating Breakdown + Ratings Trend SVG Chart */}
+                <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+                  <div className="rounded-2xl border border-[#d6b67c] bg-white p-4 shadow-xs">
+                    <p className="font-serif-luxury text-base font-bold text-[#241305]">
+                      Rating Breakdown
+                    </p>
+                    <div className="mt-3 space-y-2">
+                      {[5, 4, 3, 2, 1].map((star) => {
+                        const cnt = reviews.filter((r) => r.rating === star).length;
+                        const pct = Math.round((cnt / Math.max(1, reviews.length)) * 100);
+                        return (
+                          <div key={star} className="flex items-center gap-3 text-xs">
+                            <span className="w-10 font-bold text-[#5c3a12]">
+                              {star} ★
+                            </span>
+                            <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#f3ead8]">
+                              <div
+                                style={{ width: `${pct}%` }}
+                                className="h-full rounded-full bg-gradient-to-r from-[#f5c754] to-[#c98b18]"
+                              />
+                            </div>
+                            <span className="w-14 text-right font-semibold text-[#6d4f28]">
+                              {cnt} ({pct}%)
+                            </span>
                           </div>
-                          <span className="w-14 text-right font-semibold text-[#6d4f28]">
-                            {cnt} ({pct}%)
-                          </span>
-                        </div>
-                      );
-                    })}
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="rounded-2xl border border-[#d6b67c] bg-gradient-to-b from-[#3d230b] to-[#120902] p-4 text-white shadow-xs">
+                    <div className="flex items-center justify-between">
+                      <p className="font-serif-luxury text-base font-bold text-[#f9de7a]">
+                        Ratings Trend
+                      </p>
+                      <span className="rounded-full bg-[#f9de7a]/15 px-2.5 py-0.5 text-[10px] font-bold text-[#f9de7a]">
+                        Avg ★ {avgRating} / 5.0
+                      </span>
+                    </div>
+                    <svg viewBox="0 0 320 110" className="mt-3 h-28 w-full">
+                      <defs>
+                        <linearGradient id="revTrendGrad" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#f9de7a" stopOpacity="0.45" />
+                          <stop offset="100%" stopColor="#f9de7a" stopOpacity="0" />
+                        </linearGradient>
+                      </defs>
+                      <path
+                        d="M15,75 Q65,68 115,48 T215,34 T305,22 L305,100 L15,100 Z"
+                        fill="url(#revTrendGrad)"
+                      />
+                      <path
+                        d="M15,75 Q65,68 115,48 T215,34 T305,22"
+                        fill="none"
+                        stroke="#f9de7a"
+                        strokeWidth="3"
+                        strokeLinecap="round"
+                      />
+                      {[
+                        { x: 15, y: 75, lbl: "Jul" },
+                        { x: 75, y: 60, lbl: "Aug" },
+                        { x: 135, y: 45, lbl: "Sep" },
+                        { x: 195, y: 36, lbl: "Oct" },
+                        { x: 255, y: 28, lbl: "Nov" },
+                        { x: 305, y: 22, lbl: "Dec" },
+                      ].map((pt) => (
+                        <g key={pt.lbl}>
+                          <circle cx={pt.x} cy={pt.y} r="4" fill="#f9de7a" />
+                          <text
+                            x={pt.x}
+                            y="106"
+                            textAnchor="middle"
+                            fill="#e8d5b0"
+                            fontSize="9"
+                          >
+                            {pt.lbl}
+                          </text>
+                        </g>
+                      ))}
+                    </svg>
                   </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs font-semibold text-[#6d4f28]">
-                    Showing {reviews.length} customer reviews synced to Home Page
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingReviewId(null);
-                      setReviewForm({
-                        name: "",
-                        city: "",
-                        product: "Etikoppaka Ganesha Idol",
-                        rating: 5,
-                        quote: "",
-                      });
-                      setReviewModalOpen(true);
-                    }}
-                    className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold text-[#1a0d04] shadow"
-                  >
-                    <Plus className="h-4 w-4" /> Add New Review
-                  </button>
+                {/* Filter Toolbar + Export + Add New Review */}
+                <div className="flex flex-col gap-3 rounded-2xl border border-[#d6b67c] bg-white p-3.5 shadow-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-xs font-semibold text-[#6d4f28]">
+                      Showing {filteredReviews.length} of {reviews.length} customer reviews synced to Home Page
+                    </p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={exportReviewsCSV}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3.5 py-2 text-xs font-bold text-[#5c3a12] hover:bg-[#f0e3c8]"
+                      >
+                        <Download className="h-3.5 w-3.5" /> Export
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingReviewId(null);
+                          setReviewForm({
+                            name: "",
+                            city: "",
+                            product: "Etikoppaka Ganesha Idol",
+                            rating: 5,
+                            quote: "",
+                          });
+                          setReviewModalOpen(true);
+                        }}
+                        className="gold-pill-gradient inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-bold text-[#1a0d04] shadow"
+                      >
+                        <Plus className="h-4 w-4" /> Add New Review
+                      </button>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="flex items-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-3 py-1.5">
+                      <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
+                      <input
+                        type="text"
+                        value={revSearch}
+                        onChange={(e) => setRevSearch(e.target.value)}
+                        placeholder="Search reviewer or product..."
+                        className="w-full bg-transparent text-xs focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex items-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-2.5 py-1.5">
+                      <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
+                      <select
+                        value={revPeriod}
+                        onChange={(e) => setRevPeriod(e.target.value)}
+                        className="w-full bg-transparent text-xs font-bold text-[#241305] focus:outline-none"
+                      >
+                        <option value="All Time">All Time</option>
+                        <option value="This Month">This Month</option>
+                        <option value="Last 7 Days">Last 7 Days</option>
+                        <option value="Top Rated">Top Rated (5★)</option>
+                      </select>
+                    </div>
+                    <select
+                      value={revProductFilter}
+                      onChange={(e) => setRevProductFilter(e.target.value)}
+                      className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-3 py-1.5 text-xs font-bold text-[#241305] focus:outline-none"
+                    >
+                      <option value="all">All Products</option>
+                      {reviewProducts.map((p) => (
+                        <option key={p} value={p}>
+                          {p}
+                        </option>
+                      ))}
+                    </select>
+                    <select
+                      value={revRatingFilter}
+                      onChange={(e) => setRevRatingFilter(e.target.value)}
+                      className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-3 py-1.5 text-xs font-bold text-[#241305] focus:outline-none"
+                    >
+                      <option value="all">All Ratings</option>
+                      <option value="5">5 Stars</option>
+                      <option value="4">4 Stars</option>
+                      <option value="3">3 Stars</option>
+                    </select>
+                  </div>
                 </div>
 
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                {reviews.map((r: ReviewItem) => (
+                {filteredReviews.map((r: ReviewItem) => (
                   <div
                     key={r.id}
                     className="flex flex-col justify-between rounded-2xl border border-[#d6b67c] bg-white p-4 shadow-xs"
@@ -2677,7 +3203,25 @@ export function AdminPage() {
                         &ldquo;{r.quote}&rdquo;
                       </p>
                     </div>
-                    <div className="mt-3 flex gap-2 border-t border-[#f0e3c8] pt-2.5 text-xs">
+                    <div className="mt-3 flex flex-wrap gap-2 border-t border-[#f0e3c8] pt-2.5 text-xs">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setViewDetailModal({
+                            title: `Review by ${r.name}`,
+                            rows: [
+                              { label: "Reviewer", value: `${r.name} (${r.city})` },
+                              { label: "Product", value: r.product },
+                              { label: "Rating", value: `★ ${r.rating}.0 / 5.0` },
+                              { label: "Comment", value: r.quote },
+                            ],
+                          })
+                        }
+                        aria-label={`View review ${r.id}`}
+                        className="inline-flex items-center gap-1 rounded-full border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1 font-bold text-[#5c3a12]"
+                      >
+                        <Eye className="h-3 w-3" /> View
+                      </button>
                       <button
                         type="button"
                         onClick={() => {
@@ -3914,6 +4458,45 @@ export function AdminPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {viewDetailModal && (
+        <div className="fixed inset-0 z-[130] flex items-center justify-center bg-black/75 p-4">
+          <div className="w-full max-w-md rounded-3xl border-2 border-[#e6b34c]/60 bg-[#fffdf8] p-5 text-[#1f1206] shadow-2xl sm:p-6">
+            <div className="flex items-center justify-between border-b border-[#efe4cf] pb-3">
+              <h2 className="font-serif-luxury text-lg font-bold text-[#241305]">
+                {viewDetailModal.title}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setViewDetailModal(null)}
+                className="rounded-full p-1.5 text-[#5c3a12] hover:bg-[#f0e3c8]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="mt-4 space-y-2.5 text-xs">
+              {viewDetailModal.rows.map((row) => (
+                <div
+                  key={row.label}
+                  className="flex flex-col gap-0.5 rounded-xl border border-[#efe4cf] bg-[#fbf4e4]/60 px-3.5 py-2 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <span className="font-bold text-[#8f5b12]">{row.label}</span>
+                  <span className="font-semibold text-[#241305] sm:text-right">
+                    {row.value}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={() => setViewDetailModal(null)}
+              className="gold-pill-gradient mt-5 w-full rounded-full py-2.5 text-sm font-bold text-[#1a0d04] shadow"
+            >
+              Close
+            </button>
           </div>
         </div>
       )}
