@@ -706,7 +706,12 @@ export function AdminPage() {
                 <span className="text-xs font-bold text-[#241305]">Admin</span>
               </div>
 
-              {/* Interactive Calendar Date Picker (Mobile + Desktop) */}
+              {/* Interactive Calendar Date Picker (Hidden on Settings, Offers, Categories, Products & Dashboard) */}
+              {section !== "settings" &&
+                section !== "offers" &&
+                section !== "categories" &&
+                section !== "products" &&
+                section !== "dashboard" && (
               <div className="relative">
                 <button
                   type="button"
@@ -789,6 +794,7 @@ export function AdminPage() {
                   </>
                 )}
               </div>
+              )}
             </div>
           </div>
         </header>
@@ -1661,28 +1667,32 @@ export function AdminPage() {
                     <option value="out">Out of Stock</option>
                   </select>
 
-                  <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5">
-                    <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
-                    <select
-                      value={prodPeriod}
-                      onChange={(e) => setProdPeriod(e.target.value)}
-                      className="bg-transparent text-xs font-bold text-[#241305] focus:outline-none"
-                    >
-                      <option value="Last 7 Days">Last 7 Days</option>
-                      <option value="This Month">This Month</option>
-                      <option value="Today">Today</option>
-                      <option value="All Time">All Time</option>
-                      <option value="Custom">Custom Date</option>
-                    </select>
-                  </div>
+                  {activeCatScope && (
+                    <>
+                      <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5">
+                        <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
+                        <select
+                          value={prodPeriod}
+                          onChange={(e) => setProdPeriod(e.target.value)}
+                          className="bg-transparent text-xs font-bold text-[#241305] focus:outline-none"
+                        >
+                          <option value="Last 7 Days">Last 7 Days</option>
+                          <option value="This Month">This Month</option>
+                          <option value="Today">Today</option>
+                          <option value="All Time">All Time</option>
+                          <option value="Custom">Custom Date</option>
+                        </select>
+                      </div>
 
-                  {prodPeriod === "Custom" && (
-                    <input
-                      type="date"
-                      value={prodCustomDate}
-                      onChange={(e) => setProdCustomDate(e.target.value)}
-                      className="rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305]"
-                    />
+                      {prodPeriod === "Custom" && (
+                        <input
+                          type="date"
+                          value={prodCustomDate}
+                          onChange={(e) => setProdCustomDate(e.target.value)}
+                          className="rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305]"
+                        />
+                      )}
+                    </>
                   )}
                 </div>
 
