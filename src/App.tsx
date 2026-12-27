@@ -46,7 +46,7 @@ function ToastBanner() {
 
 function AppShell() {
   const { pathname } = useLocation();
-  const isAdmin = pathname.startsWith("/admin");
+  const isAdmin = pathname.startsWith("/admin") || pathname.startsWith("/staff");
 
   if (isAdmin) {
     return (
@@ -55,6 +55,7 @@ function AppShell() {
         <ToastBanner />
         <Routes>
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/staff" element={<AdminPage />} />
         </Routes>
       </>
     );
@@ -93,6 +94,7 @@ function AppShell() {
           <Route path="/story" element={<StoryPage />} />
           <Route path="/policy/:type" element={<PolicyPage />} />
           <Route path="/admin" element={<AdminPage />} />
+          <Route path="/staff" element={<AdminPage />} />
           <Route path="*" element={<HomePage />} />
         </Routes>
       </main>

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowDown,
@@ -10,6 +10,9 @@ import {
   Calendar,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
   CreditCard,
   Crown,
   Download,
@@ -20,6 +23,7 @@ import {
   LayoutGrid,
   List,
   LogOut,
+  MapPin,
   Menu,
   MessageSquare,
   Package,
@@ -37,10 +41,12 @@ import {
   Tag,
   Trash2,
   TrendingUp,
+  Truck,
   Upload,
   UserPlus,
   Users,
   X,
+  XCircle,
 } from "lucide-react";
 import { useStore } from "../context/StoreContext";
 import {
@@ -153,6 +159,8 @@ function compressImageFile(file: File): Promise<string> {
 
 export function AdminPage() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isStaffPortal = location.pathname.startsWith("/staff");
   const {
     categories,
     subcategories,
@@ -188,7 +196,9 @@ export function AdminPage() {
     showToast,
   } = useStore();
 
-  const [section, setSection] = useState<AdminSection>("dashboard");
+  const [section, setSection] = useState<AdminSection>(
+    isStaffPortal ? "orders" : "dashboard"
+  );
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [dateRange, setDateRange] = useState<
     "Today" | "Last 7 Days" | "This Month" | "This Year" | "Custom"
@@ -209,9 +219,15 @@ export function AdminPage() {
   const [custPeriod, setCustPeriod] = useState("This Month");
   const [custTypeFilter, setCustTypeFilter] = useState("all");
   const [custSearch, setCustSearch] = useState("");
-  const [orderPeriod, setOrderPeriod] = useState("This Month");
+  const [orderPeriod, setOrderPeriod] = useState("All Dates");
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
+  const [orderPaymentFilter, setOrderPaymentFilter] = useState("all");
+  const [orderLocationFilter, setOrderLocationFilter] = useState("all");
   const [orderSearch, setOrderSearch] = useState("");
+  const [orderPage, setOrderPage] = useState(1);
+  const [orderPerPage, setOrderPerPage] = useState(5);
+  const [selectedOrderIds, setSelectedOrderIds] = useState<string[]>([]);
+  const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
   const [payTab, setPayTab] = useState<"all" | "Paid" | "Pending" | "Refunded">("all");
   const [payMethodFilter, setPayMethodFilter] = useState<string>("all");
   const [payPeriodFilter, setPayPeriodFilter] = useState<string>("This Month");
@@ -700,7 +716,9 @@ export function AdminPage() {
                   alt="Turiya Admin"
                   className="h-7 w-7 rounded-full object-cover"
                 />
-                <span className="text-xs font-bold text-[#241305]">Admin</span>
+                <span className="text-xs font-bold text-[#241305]">
+                  {isStaffPortal ? "Staff" : "Admin"}
+                </span>
               </div>
 
               {/* Interactive Calendar Date Picker (Hidden on Settings, Offers, Categories, Products, Dashboard, Groceries, Etikoppaka, Clothing & Reviews) */}
@@ -1860,115 +1878,541 @@ export function AdminPage() {
             );
           })()}
 
-          {/* 5. ORDERS MANAGEMENT (MOBILE COMPATIBLE + DROPDOWNS + EYE/PENCIL/DELETE) */}
+          {/* 5. ORDERS MANAGEMENT (REFERENCE BLUEPRINT IN TURIYA COLORS + MOBILE VIEW + /STAFF SUPPORT) */}
           {section === "orders" && (() => {
+            const getCity = (addr: string) => {
+              const parts = addr.split(",").map((s) => s.trim()).filter(Boolean);
+              return parts.length >= 2 ? parts[parts.length - 2] : parts[0] || "Hyderabad";
+            };
+            const getInitials = (name: string) =>
+              name
+                .split(" ")
+                .map((w) => w[0])
+                .join("")
+                .slice(0, 2)
+                .toUpperCase();
+
+            const locationsList = Array.from(new Set(orders.map((o) => getCity(o.deliveryAddress))));
+            const paymentMethodsList = Array.from(new Set(orders.map((o) => o.paymentMethod)));
+
+            const pendingCnt = orders.filter((o) => o.status === "Pending" || o.status === "Confirmed").length;
+            const processingCnt = orders.filter((o) => o.status === "Processing" || o.status === "Packed").length;
+            const ofdCnt = orders.filter((o) => o.status === "Out for Delivery" || o.status === "Shipped").length;
+            const deliveredCnt = orders.filter((o) => o.status === "Delivered").length;
+            const cancelledCnt = orders.filter((o) => o.status === "Cancelled").length;
+
             const filteredOrders = orders.filter((o) => {
               const matchStatus =
                 orderStatusFilter === "all" || o.status === orderStatusFilter;
+              const matchPay =
+                orderPaymentFilter === "all" || o.paymentMethod === orderPaymentFilter;
+              const matchLoc =
+                orderLocationFilter === "all" || getCity(o.deliveryAddress) === orderLocationFilter;
+              const matchDate =
+                orderPeriod === "All Dates" ||
+                orderPeriod === "This Month" ||
+                orderPeriod === "Last 7 Days" ||
+                (orderPeriod === "Today" && o.status === "Pending");
               const q = orderSearch.trim().toLowerCase();
               const matchQ =
                 !q ||
                 o.id.toLowerCase().includes(q) ||
                 o.customerName.toLowerCase().includes(q) ||
+                o.customerPhone.toLowerCase().includes(q) ||
                 o.productName.toLowerCase().includes(q);
-              return matchStatus && matchQ;
+              return matchStatus && matchPay && matchLoc && matchDate && matchQ;
             });
+
+            const totalPages = Math.max(1, Math.ceil(filteredOrders.length / orderPerPage));
+            const safePage = Math.min(orderPage, totalPages);
+            const startIdx = (safePage - 1) * orderPerPage;
+            const pagedOrders = filteredOrders.slice(startIdx, startIdx + orderPerPage);
+
+            const exportOrdersCsv = () => {
+              const rows = [
+                ["Order ID", "Customer", "Phone", "Product", "Qty", "Amount", "Payment", "Location", "Date", "Status"],
+                ...filteredOrders.map((o) => [
+                  o.id,
+                  o.customerName,
+                  o.customerPhone,
+                  o.productName.replace(/,/g, " "),
+                  String(o.qty),
+                  String(o.price),
+                  o.paymentMethod,
+                  getCity(o.deliveryAddress),
+                  o.placedOn,
+                  o.status,
+                ]),
+              ];
+              const csv = rows.map((r) => r.join(",")).join("\n");
+              const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+              const url = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = url;
+              a.download = "turiya-orders-report.csv";
+              a.click();
+              URL.revokeObjectURL(url);
+              showToast("Orders exported as CSV");
+            };
+
+            const statusBadgeCls = (st: OrderStatus) =>
+              st === "Delivered"
+                ? "bg-emerald-100 text-emerald-700"
+                : st === "Cancelled"
+                ? "bg-rose-100 text-rose-700"
+                : st === "Out for Delivery" || st === "Shipped"
+                ? "bg-sky-100 text-sky-700"
+                : st === "Processing" || st === "Packed"
+                ? "bg-amber-100 text-amber-800"
+                : "bg-[#fbf4e4] text-[#8f5b12]";
 
             return (
               <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-12">
-                  <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3.5 py-2 sm:col-span-6">
+                {/* Breadcrumb & Header Banner */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white p-4 shadow-xs">
+                  <div>
+                    <p className="text-[11px] font-semibold text-[#8f5b12]">
+                      <button
+                        type="button"
+                        onClick={() => setSection("dashboard")}
+                        className="hover:underline"
+                      >
+                        {isStaffPortal ? "Staff Portal" : "Home"}
+                      </button>{" "}
+                      / Orders
+                    </p>
+                    <h2 className="mt-0.5 font-serif-luxury text-xl font-bold text-[#241305] sm:text-2xl">
+                      Orders Management
+                    </h2>
+                    <p className="text-xs text-[#6d4f28]">
+                      Track, manage and process Turiya customer orders efficiently.
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 rounded-2xl border border-[#e6b34c]/40 bg-[#fbf4e4] px-3.5 py-2">
+                    <Truck className="h-5 w-5 text-[#8f5b12]" />
+                    <div className="text-xs">
+                      <p className="font-bold text-[#241305]">Live Dispatch</p>
+                      <p className="text-[11px] text-[#6d4f28]">
+                        {orders.length} synced orders
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 6 Espresso-Gold KPI Cards */}
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-6">
+                  {[
+                    { label: "Total Orders", val: orders.length, icon: ShoppingCart, tone: "text-[#f9de7a]" },
+                    { label: "Pending", val: pendingCnt, icon: Clock, tone: "text-amber-300" },
+                    { label: "Processing", val: processingCnt, icon: Package, tone: "text-amber-400" },
+                    { label: "Out for Delivery", val: ofdCnt, icon: Truck, tone: "text-sky-300" },
+                    { label: "Delivered", val: deliveredCnt, icon: CheckCircle2, tone: "text-emerald-400" },
+                    { label: "Cancelled", val: cancelledCnt, icon: XCircle, tone: "text-rose-400" },
+                  ].map((k) => {
+                    const Icon = k.icon;
+                    return (
+                      <div
+                        key={k.label}
+                        className="flex items-center gap-2.5 rounded-2xl border-2 border-[#d9a74a]/70 bg-gradient-to-b from-[#3d230b] to-[#120902] p-3 text-white shadow"
+                      >
+                        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#f9de7a]/15">
+                          <Icon className={`h-4 w-4 ${k.tone}`} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className={`font-serif-luxury text-lg font-bold leading-tight ${k.tone}`}>
+                            {k.val}
+                          </p>
+                          <p className="truncate text-[10px] font-semibold text-[#e8d5b0]">
+                            {k.label}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Status Pill Tabs */}
+                <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+                  {[
+                    { id: "all", label: "All Orders", icon: ShoppingCart },
+                    { id: "Pending", label: "Pending", icon: Clock },
+                    { id: "Processing", label: "Processing", icon: Package },
+                    { id: "Packed", label: "Packed", icon: ShoppingBag },
+                    { id: "Out for Delivery", label: "Out for Delivery", icon: Truck },
+                    { id: "Delivered", label: "Delivered", icon: CheckCircle2 },
+                    { id: "Cancelled", label: "Cancelled", icon: XCircle },
+                  ].map((tab) => {
+                    const Icon = tab.icon;
+                    const active = orderStatusFilter === tab.id;
+                    return (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        onClick={() => {
+                          setOrderStatusFilter(tab.id);
+                          setOrderPage(1);
+                        }}
+                        className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition ${
+                          active
+                            ? "bg-[#351e09] text-[#f9de7a] shadow"
+                            : "border border-[#d6b67c] bg-white text-[#241305] hover:bg-[#fbf4e4]"
+                        }`}
+                      >
+                        <Icon className="h-3.5 w-3.5" />
+                        {tab.label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Search + Filter Dropdowns + Export Toolbar */}
+                <div className="grid grid-cols-1 gap-2 rounded-2xl border border-[#d6b67c] bg-white p-3 shadow-xs sm:grid-cols-2 lg:grid-cols-12">
+                  <div className="flex items-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-3 py-2 lg:col-span-4">
                     <Search className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
                     <input
                       type="text"
                       value={orderSearch}
-                      onChange={(e) => setOrderSearch(e.target.value)}
-                      placeholder="Search order ID, customer, product..."
+                      onChange={(e) => {
+                        setOrderSearch(e.target.value);
+                        setOrderPage(1);
+                      }}
+                      placeholder="Search by order ID, customer, mobile..."
                       className="w-full bg-transparent text-xs focus:outline-none"
                     />
                   </div>
-                  <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305] sm:col-span-3">
+                  <div className="flex items-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-2.5 py-2 text-xs font-bold text-[#241305] lg:col-span-2">
                     <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
                     <select
                       value={orderPeriod}
-                      onChange={(e) => setOrderPeriod(e.target.value)}
+                      onChange={(e) => {
+                        setOrderPeriod(e.target.value);
+                        setOrderPage(1);
+                      }}
                       className="w-full bg-transparent focus:outline-none"
                     >
-                      <option>This Month</option>
-                      <option>Last 7 Days</option>
-                      <option>Today</option>
-                      <option>All Time</option>
+                      <option value="All Dates">All Dates</option>
+                      <option value="Today">Today</option>
+                      <option value="Last 7 Days">Last 7 Days</option>
+                      <option value="This Month">This Month</option>
                     </select>
                   </div>
-                  <select
-                    value={orderStatusFilter}
-                    onChange={(e) => setOrderStatusFilter(e.target.value)}
-                    className="rounded-full border border-[#d6b67c] bg-white px-3.5 py-2 text-xs font-bold text-[#241305] sm:col-span-3"
-                  >
-                    <option value="all">All Status</option>
-                    {ORDER_STATUSES.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
+                  <div className="flex items-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-2.5 py-2 text-xs font-bold text-[#241305] lg:col-span-2">
+                    <CreditCard className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
+                    <select
+                      value={orderPaymentFilter}
+                      onChange={(e) => {
+                        setOrderPaymentFilter(e.target.value);
+                        setOrderPage(1);
+                      }}
+                      className="w-full bg-transparent focus:outline-none"
+                    >
+                      <option value="all">All Payment Methods</option>
+                      {paymentMethodsList.map((pm) => (
+                        <option key={pm} value={pm}>
+                          {pm}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-2.5 py-2 text-xs font-bold text-[#241305] lg:col-span-2">
+                    <MapPin className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
+                    <select
+                      value={orderLocationFilter}
+                      onChange={(e) => {
+                        setOrderLocationFilter(e.target.value);
+                        setOrderPage(1);
+                      }}
+                      className="w-full bg-transparent focus:outline-none"
+                    >
+                      <option value="all">All Locations</option>
+                      {locationsList.map((loc) => (
+                        <option key={loc} value={loc}>
+                          {loc}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-2 lg:col-span-2">
+                    <select
+                      value={orderStatusFilter}
+                      onChange={(e) => {
+                        setOrderStatusFilter(e.target.value);
+                        setOrderPage(1);
+                      }}
+                      className="min-w-0 flex-1 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-2.5 py-2 text-xs font-bold text-[#241305] focus:outline-none"
+                    >
+                      <option value="all">All Status</option>
+                      {ORDER_STATUSES.map((st) => (
+                        <option key={st} value={st}>
+                          {st}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      onClick={exportOrdersCsv}
+                      className="gold-pill-gradient inline-flex shrink-0 items-center gap-1 rounded-xl px-3 py-2 text-xs font-bold text-[#1a0d04] shadow"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Export
+                    </button>
+                  </div>
                 </div>
 
-                <div className="space-y-3">
-                  {filteredOrders.map((o) => (
+                {/* Desktop Table View (Reference Blueprint in Turiya Palette) */}
+                <div className="hidden overflow-hidden rounded-2xl border border-[#d6b67c] bg-white shadow-xs lg:block">
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-[#efe4cf] bg-[#fbf4e4] text-[11px] font-bold text-[#5c3a12]">
+                        <tr>
+                          <th className="p-3">
+                            <input
+                              type="checkbox"
+                              checked={
+                                pagedOrders.length > 0 &&
+                                pagedOrders.every((o) => selectedOrderIds.includes(o.id))
+                              }
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setSelectedOrderIds(pagedOrders.map((o) => o.id));
+                                } else {
+                                  setSelectedOrderIds([]);
+                                }
+                              }}
+                              aria-label="Select all orders"
+                              className="h-3.5 w-3.5 accent-[#8f5b12]"
+                            />
+                          </th>
+                          <th className="p-3">Order ID</th>
+                          <th className="p-3">Customer</th>
+                          <th className="p-3">Items</th>
+                          <th className="p-3">Order Amount</th>
+                          <th className="p-3">Payment</th>
+                          <th className="p-3">Location</th>
+                          <th className="p-3">Order Date</th>
+                          <th className="p-3">Status</th>
+                          <th className="p-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#f3ead8]">
+                        {pagedOrders.map((o) => {
+                          const city = getCity(o.deliveryAddress);
+                          const isEditing = editingOrderId === o.id;
+                          return (
+                            <tr key={o.id} className="hover:bg-[#fbf4e4]/50">
+                              <td className="p-3">
+                                <input
+                                  type="checkbox"
+                                  checked={selectedOrderIds.includes(o.id)}
+                                  onChange={(e) =>
+                                    setSelectedOrderIds((prev) =>
+                                      e.target.checked
+                                        ? [...prev, o.id]
+                                        : prev.filter((id) => id !== o.id)
+                                    )
+                                  }
+                                  aria-label={`Select ${o.id}`}
+                                  className="h-3.5 w-3.5 accent-[#8f5b12]"
+                                />
+                              </td>
+                              <td className="p-3 font-bold text-[#241305]">
+                                {o.id}
+                              </td>
+                              <td className="p-3">
+                                <div className="flex items-center gap-2.5">
+                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#351e09] text-[11px] font-bold text-[#f9de7a]">
+                                    {getInitials(o.customerName)}
+                                  </span>
+                                  <div>
+                                    <p className="font-bold text-[#241305]">
+                                      {o.customerName}
+                                    </p>
+                                    <p className="text-[11px] text-[#6d4f28]">
+                                      {o.customerPhone}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="p-3">
+                                <div className="flex items-center gap-2">
+                                  <img
+                                    src={o.image}
+                                    alt={o.productName}
+                                    className="h-9 w-9 rounded-lg border border-[#f0e3c8] object-contain p-0.5"
+                                  />
+                                  <div>
+                                    <p className="max-w-[140px] truncate font-semibold text-[#241305]">
+                                      {o.productName}
+                                    </p>
+                                    <span className="rounded-full bg-[#fbf4e4] px-2 py-0.5 text-[10px] font-bold text-[#8f5b12]">
+                                      Qty {o.qty}
+                                    </span>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="p-3 font-bold text-[#b84a14]">
+                                ₹{o.price.toLocaleString("en-IN")}
+                              </td>
+                              <td className="p-3">
+                                <span className="inline-flex items-center gap-1 rounded-full border border-[#dfd2bc] bg-[#fbf4e4] px-2.5 py-1 text-[11px] font-bold text-[#5c3a12]">
+                                  <CreditCard className="h-3 w-3 text-[#8f5b12]" />
+                                  {o.paymentMethod}
+                                </span>
+                              </td>
+                              <td className="p-3">
+                                <span className="inline-flex items-center gap-1 text-[#5c3a12]">
+                                  <MapPin className="h-3 w-3 text-[#8f5b12]" />
+                                  {city}
+                                </span>
+                              </td>
+                              <td className="p-3 text-[#6d4f28]">
+                                <span className="inline-flex items-center gap-1">
+                                  <Calendar className="h-3 w-3 text-[#8f5b12]" />
+                                  {o.placedOn}
+                                </span>
+                              </td>
+                              <td className="p-3">
+                                {isEditing ? (
+                                  <select
+                                    value={o.status}
+                                    onChange={(e) => {
+                                      updateOrderStatus(o.id, e.target.value as OrderStatus);
+                                      setEditingOrderId(null);
+                                    }}
+                                    className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-2.5 py-1 text-[11px] font-bold text-[#241305]"
+                                  >
+                                    {ORDER_STATUSES.map((st) => (
+                                      <option key={st} value={st}>
+                                        {st}
+                                      </option>
+                                    ))}
+                                  </select>
+                                ) : (
+                                  <span
+                                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-bold ${statusBadgeCls(
+                                      o.status
+                                    )}`}
+                                  >
+                                    {o.status}
+                                  </span>
+                                )}
+                              </td>
+                              <td className="p-3">
+                                <div className="flex items-center justify-end gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setViewDetailModal({
+                                        title: `Order ${o.id}`,
+                                        rows: [
+                                          { label: "Customer", value: `${o.customerName} (${o.customerPhone})` },
+                                          { label: "Product", value: `${o.productName} × ${o.qty}` },
+                                          { label: "Amount", value: `₹${o.price.toLocaleString("en-IN")}` },
+                                          { label: "Payment", value: `${o.paymentMethod} (${o.paymentStatus})` },
+                                          { label: "Status", value: o.status },
+                                          { label: "Address", value: o.deliveryAddress },
+                                        ],
+                                      })
+                                    }
+                                    aria-label="View order details"
+                                    className="rounded-full border border-[#d6b67c] bg-[#fbf4e4] p-1.5 text-[#5c3a12]"
+                                  >
+                                    <Eye className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setEditingOrderId(isEditing ? null : o.id)
+                                    }
+                                    aria-label="Edit order status"
+                                    className="rounded-full border border-[#d6b67c] bg-[#fbf4e4] p-1.5 text-[#8f5b12]"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      updateOrderStatus(o.id, "Cancelled");
+                                      showToast(`Order ${o.id} marked Cancelled`);
+                                    }}
+                                    aria-label="Cancel order"
+                                    className="rounded-full bg-rose-100 p-1.5 text-rose-700"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {/* Mobile Card View (Zero Horizontal Overflow) */}
+                <div className="space-y-3 lg:hidden">
+                  {pagedOrders.map((o) => (
                     <div
                       key={o.id}
-                      className="rounded-2xl border border-[#d6b67c] bg-white p-3.5 text-xs shadow-xs sm:p-4"
+                      className="rounded-2xl border border-[#d6b67c] bg-white p-3.5 text-xs shadow-xs"
                     >
                       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#f0e3c8] pb-2">
-                        <span className="font-bold text-[#8f5b12] break-words">
-                          {o.id} • {o.customerName}
-                        </span>
-                        <span className="text-[11px] text-[#6d4f28]">
-                          {o.placedOn}
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#351e09] text-[10px] font-bold text-[#f9de7a]">
+                            {getInitials(o.customerName)}
+                          </span>
+                          <div>
+                            <p className="font-bold text-[#8f5b12]">
+                              {o.id} • {o.customerName}
+                            </p>
+                            <p className="text-[10px] text-[#6d4f28]">
+                              {o.customerPhone} • {getCity(o.deliveryAddress)}
+                            </p>
+                          </div>
+                        </div>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${statusBadgeCls(
+                            o.status
+                          )}`}
+                        >
+                          {o.status}
                         </span>
                       </div>
 
-                      <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                        <div className="flex min-w-0 items-start gap-3">
-                          <img
-                            src={o.image}
-                            alt={o.productName}
-                            className="h-14 w-14 shrink-0 rounded-xl border border-[#f0e3c8] object-contain p-1"
-                          />
-                          <div className="min-w-0 flex-1">
-                            <p className="text-sm font-bold text-[#241305] break-words">
-                              {o.productName}
-                            </p>
-                            <p className="mt-0.5 font-bold text-[#b84a14]">
-                              Qty: {o.qty} • ₹{o.price.toLocaleString("en-IN")}
-                            </p>
-                            <p className="mt-0.5 text-[11px] leading-snug text-[#6d4f28] break-words">
-                              {o.deliveryAddress}
-                            </p>
-                            {o.cancellationReason && (
-                              <p className="mt-1 font-bold text-rose-600">
-                                Reason: {o.cancellationReason}
-                              </p>
-                            )}
-                          </div>
+                      <div className="mt-3 flex items-start gap-3">
+                        <img
+                          src={o.image}
+                          alt={o.productName}
+                          className="h-14 w-14 shrink-0 rounded-xl border border-[#f0e3c8] object-contain p-1"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <p className="text-sm font-bold text-[#241305] break-words">
+                            {o.productName}
+                          </p>
+                          <p className="mt-0.5 font-bold text-[#b84a14]">
+                            Qty: {o.qty} • ₹{o.price.toLocaleString("en-IN")} • {o.paymentMethod}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-[#6d4f28]">
+                            {o.placedOn}
+                          </p>
                         </div>
+                      </div>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 sm:justify-end">
-                          <select
-                            value={o.status}
-                            onChange={(e) =>
-                              updateOrderStatus(o.id, e.target.value as OrderStatus)
-                            }
-                            className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1.5 text-xs font-bold text-[#241305]"
-                          >
-                            {ORDER_STATUSES.map((st) => (
-                              <option key={st} value={st}>
-                                {st}
-                              </option>
-                            ))}
-                          </select>
-
+                      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#f0e3c8] pt-2.5">
+                        <select
+                          value={o.status}
+                          onChange={(e) =>
+                            updateOrderStatus(o.id, e.target.value as OrderStatus)
+                          }
+                          className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-2.5 py-1.5 text-xs font-bold text-[#241305]"
+                        >
+                          {ORDER_STATUSES.map((st) => (
+                            <option key={st} value={st}>
+                              {st}
+                            </option>
+                          ))}
+                        </select>
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
                             onClick={() =>
@@ -1985,14 +2429,78 @@ export function AdminPage() {
                               })
                             }
                             aria-label="View order details"
-                            className="rounded-full border border-[#d6b67c] bg-white p-2 text-[#5c3a12]"
+                            className="rounded-full border border-[#d6b67c] bg-[#fbf4e4] p-2 text-[#5c3a12]"
                           >
                             <Eye className="h-3.5 w-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              updateOrderStatus(o.id, "Cancelled");
+                              showToast(`Order ${o.id} marked Cancelled`);
+                            }}
+                            aria-label="Cancel order"
+                            className="rounded-full bg-rose-100 p-2 text-rose-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
                     </div>
                   ))}
+                </div>
+
+                {/* Pagination Footer */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#d6b67c] bg-white px-4 py-3 text-xs shadow-xs">
+                  <p className="font-semibold text-[#6d4f28]">
+                    Showing {filteredOrders.length === 0 ? 0 : startIdx + 1} –{" "}
+                    {Math.min(startIdx + orderPerPage, filteredOrders.length)} of{" "}
+                    {filteredOrders.length} orders
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={safePage <= 1}
+                      onClick={() => setOrderPage((p) => Math.max(1, p - 1))}
+                      className="rounded-lg border border-[#d6b67c] p-1.5 text-[#5c3a12] disabled:opacity-40"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />
+                    </button>
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((pg) => (
+                      <button
+                        key={pg}
+                        type="button"
+                        onClick={() => setOrderPage(pg)}
+                        className={`h-7 min-w-7 rounded-lg px-2 font-bold ${
+                          safePage === pg
+                            ? "bg-[#351e09] text-[#f9de7a]"
+                            : "border border-[#d6b67c] text-[#241305]"
+                        }`}
+                      >
+                        {pg}
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      disabled={safePage >= totalPages}
+                      onClick={() => setOrderPage((p) => Math.min(totalPages, p + 1))}
+                      className="rounded-lg border border-[#d6b67c] p-1.5 text-[#5c3a12] disabled:opacity-40"
+                    >
+                      <ChevronRight className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <select
+                    value={orderPerPage}
+                    onChange={(e) => {
+                      setOrderPerPage(Number(e.target.value));
+                      setOrderPage(1);
+                    }}
+                    className="rounded-xl border border-[#d6b67c] bg-[#fbf4e4] px-3 py-1.5 font-bold text-[#241305]"
+                  >
+                    <option value={5}>5 per page</option>
+                    <option value={10}>10 per page</option>
+                    <option value={20}>20 per page</option>
+                  </select>
                 </div>
               </div>
             );
