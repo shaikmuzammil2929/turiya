@@ -204,6 +204,8 @@ export function AdminPage() {
   const [prodViewMode, setProdViewMode] = useState<"grid" | "list">("list");
   const [prodCatFilter, setProdCatFilter] = useState("all");
   const [prodStatusFilter, setProdStatusFilter] = useState<"all" | "active" | "low" | "out">("all");
+  const [prodPeriod, setProdPeriod] = useState("Last 7 Days");
+  const [prodCustomDate, setProdCustomDate] = useState("2026-12-27");
   const [prodSearch, setProdSearch] = useState("");
   const [custTab, setCustTab] = useState<"all" | "active" | "blocked">("all");
   const [custPeriod, setCustPeriod] = useState("This Month");
@@ -694,7 +696,7 @@ export function AdminPage() {
               </div>
             </div>
 
-            <div className="flex items-center gap-2.5 sm:gap-3">
+            <div className="flex w-full flex-wrap items-center justify-between gap-2 sm:w-auto sm:justify-end sm:gap-3">
               <div className="flex items-center gap-2 rounded-full border border-[#d6b67c] bg-white py-1 pl-1.5 pr-3 shadow-xs">
                 <img
                   src="/images/avatar-priya.png"
@@ -711,65 +713,80 @@ export function AdminPage() {
                   onClick={() => setCalendarOpen((v) => !v)}
                   className="inline-flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305] shadow-xs transition hover:border-[#c98b18]"
                 >
-                  <Calendar className="h-3.5 w-3.5 text-[#8f5b12]" />
-                  <span>
+                  <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
+                  <span className="whitespace-nowrap">
                     {dateRange === "Custom" ? customDate : dateRange}
                   </span>
-                  <ChevronDown className="h-3 w-3 text-[#6d4f28]" />
+                  <ChevronDown className="h-3 w-3 shrink-0 text-[#6d4f28]" />
                 </button>
 
                 {calendarOpen && (
-                  <div className="absolute right-0 mt-2 w-64 rounded-2xl border-2 border-[#d6b67c] bg-white p-3.5 text-xs text-[#241305] shadow-2xl z-50">
-                    <p className="mb-2 font-bold text-[#8f5b12]">
-                      Select Date / Range
-                    </p>
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {(
-                        [
-                          "Today",
-                          "Last 7 Days",
-                          "This Month",
-                          "This Year",
-                        ] as const
-                      ).map((preset) => (
+                  <>
+                    <div
+                      onClick={() => setCalendarOpen(false)}
+                      className="fixed inset-0 z-40 bg-black/25 sm:hidden"
+                    />
+                    <div className="fixed inset-x-4 top-28 z-50 rounded-2xl border-2 border-[#d6b67c] bg-white p-3.5 text-xs text-[#241305] shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-72">
+                      <div className="mb-2 flex items-center justify-between">
+                        <p className="font-bold text-[#8f5b12]">
+                          Select Date / Range
+                        </p>
                         <button
-                          key={preset}
                           type="button"
-                          onClick={() => {
-                            setDateRange(preset);
-                            if (preset === "This Month") setSalesPeriod("Month");
-                            else if (preset === "This Year") setSalesPeriod("Year");
-                            else setSalesPeriod("Week");
+                          onClick={() => setCalendarOpen(false)}
+                          className="rounded-full p-1 text-[#6d4f28] hover:bg-[#fbf4e4] sm:hidden"
+                        >
+                          <X className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {(
+                          [
+                            "Today",
+                            "Last 7 Days",
+                            "This Month",
+                            "This Year",
+                          ] as const
+                        ).map((preset) => (
+                          <button
+                            key={preset}
+                            type="button"
+                            onClick={() => {
+                              setDateRange(preset);
+                              if (preset === "This Month") setSalesPeriod("Month");
+                              else if (preset === "This Year") setSalesPeriod("Year");
+                              else setSalesPeriod("Week");
+                              setCalendarOpen(false);
+                            }}
+                            className={`rounded-xl px-2.5 py-2 font-bold transition ${
+                              dateRange === preset
+                                ? "bg-[#351e09] text-[#f9de7a]"
+                                : "bg-[#fbf4e4] text-[#5c3a12] hover:bg-[#f3e3be]"
+                            }`}
+                          >
+                            {preset}
+                          </button>
+                        ))}
+                      </div>
+
+                      <div className="mt-3 border-t border-[#efe4cf] pt-2.5">
+                        <label className="block text-[11px] font-bold text-[#5c3a12]">
+                          Pick Specific Date:
+                        </label>
+                        <input
+                          type="date"
+                          value={customDate}
+                          onChange={(e) => {
+                            setCustomDate(e.target.value);
+                            setDateRange("Custom");
+                            setSalesPeriod("Week");
                             setCalendarOpen(false);
                           }}
-                          className={`rounded-xl px-2.5 py-1.5 font-bold transition ${
-                            dateRange === preset
-                              ? "bg-[#351e09] text-[#f9de7a]"
-                              : "bg-[#fbf4e4] text-[#5c3a12] hover:bg-[#f3e3be]"
-                          }`}
-                        >
-                          {preset}
-                        </button>
-                      ))}
+                          className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-[#fbf4e4] px-2.5 py-2 text-xs font-semibold text-[#241305]"
+                        />
+                      </div>
                     </div>
-
-                    <div className="mt-3 border-t border-[#efe4cf] pt-2.5">
-                      <label className="block text-[11px] font-bold text-[#5c3a12]">
-                        Pick Specific Date:
-                      </label>
-                      <input
-                        type="date"
-                        value={customDate}
-                        onChange={(e) => {
-                          setCustomDate(e.target.value);
-                          setDateRange("Custom");
-                          setSalesPeriod("Week");
-                          setCalendarOpen(false);
-                        }}
-                        className="mt-1 w-full rounded-xl border border-[#dfd2bc] bg-[#fbf4e4] px-2.5 py-1.5 text-xs font-semibold text-[#241305]"
-                      />
-                    </div>
-                  </div>
+                  </>
                 )}
               </div>
             </div>
@@ -1643,9 +1660,33 @@ export function AdminPage() {
                     <option value="low">Low Stock</option>
                     <option value="out">Out of Stock</option>
                   </select>
+
+                  <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5">
+                    <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
+                    <select
+                      value={prodPeriod}
+                      onChange={(e) => setProdPeriod(e.target.value)}
+                      className="bg-transparent text-xs font-bold text-[#241305] focus:outline-none"
+                    >
+                      <option value="Last 7 Days">Last 7 Days</option>
+                      <option value="This Month">This Month</option>
+                      <option value="Today">Today</option>
+                      <option value="All Time">All Time</option>
+                      <option value="Custom">Custom Date</option>
+                    </select>
+                  </div>
+
+                  {prodPeriod === "Custom" && (
+                    <input
+                      type="date"
+                      value={prodCustomDate}
+                      onChange={(e) => setProdCustomDate(e.target.value)}
+                      className="rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305]"
+                    />
+                  )}
                 </div>
 
-                <div className="flex flex-1 items-center gap-2 sm:max-w-xs">
+                <div className="flex w-full items-center gap-2 sm:w-auto sm:max-w-xs sm:flex-1">
                   <div className="flex flex-1 items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5">
                     <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
                     <input
