@@ -204,8 +204,6 @@ export function AdminPage() {
   const [prodViewMode, setProdViewMode] = useState<"grid" | "list">("list");
   const [prodCatFilter, setProdCatFilter] = useState("all");
   const [prodStatusFilter, setProdStatusFilter] = useState<"all" | "active" | "low" | "out">("all");
-  const [prodPeriod, setProdPeriod] = useState("Last 7 Days");
-  const [prodCustomDate, setProdCustomDate] = useState("2026-12-27");
   const [prodSearch, setProdSearch] = useState("");
   const [custTab, setCustTab] = useState<"all" | "active" | "blocked">("all");
   const [custPeriod, setCustPeriod] = useState("This Month");
@@ -224,7 +222,6 @@ export function AdminPage() {
   const [supportCatFilter, setSupportCatFilter] = useState("all");
   const [supportPriorityFilter, setSupportPriorityFilter] = useState("all");
   const [supportSearch, setSupportSearch] = useState("");
-  const [revPeriod, setRevPeriod] = useState("All Time");
   const [revProductFilter, setRevProductFilter] = useState("all");
   const [revRatingFilter, setRevRatingFilter] = useState("all");
   const [revSearch, setRevSearch] = useState("");
@@ -706,12 +703,16 @@ export function AdminPage() {
                 <span className="text-xs font-bold text-[#241305]">Admin</span>
               </div>
 
-              {/* Interactive Calendar Date Picker (Hidden on Settings, Offers, Categories, Products & Dashboard) */}
+              {/* Interactive Calendar Date Picker (Hidden on Settings, Offers, Categories, Products, Dashboard, Groceries, Etikoppaka, Clothing & Reviews) */}
               {section !== "settings" &&
                 section !== "offers" &&
                 section !== "categories" &&
                 section !== "products" &&
-                section !== "dashboard" && (
+                section !== "dashboard" &&
+                section !== "groceries-mgmt" &&
+                section !== "wooden-mgmt" &&
+                section !== "clothing" &&
+                section !== "reviews" && (
               <div className="relative">
                 <button
                   type="button"
@@ -1666,34 +1667,6 @@ export function AdminPage() {
                     <option value="low">Low Stock</option>
                     <option value="out">Out of Stock</option>
                   </select>
-
-                  {activeCatScope && (
-                    <>
-                      <div className="flex items-center gap-1.5 rounded-full border border-[#d6b67c] bg-white px-3 py-1.5">
-                        <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
-                        <select
-                          value={prodPeriod}
-                          onChange={(e) => setProdPeriod(e.target.value)}
-                          className="bg-transparent text-xs font-bold text-[#241305] focus:outline-none"
-                        >
-                          <option value="Last 7 Days">Last 7 Days</option>
-                          <option value="This Month">This Month</option>
-                          <option value="Today">Today</option>
-                          <option value="All Time">All Time</option>
-                          <option value="Custom">Custom Date</option>
-                        </select>
-                      </div>
-
-                      {prodPeriod === "Custom" && (
-                        <input
-                          type="date"
-                          value={prodCustomDate}
-                          onChange={(e) => setProdCustomDate(e.target.value)}
-                          className="rounded-full border border-[#d6b67c] bg-white px-3 py-1.5 text-xs font-bold text-[#241305]"
-                        />
-                      )}
-                    </>
-                  )}
                 </div>
 
                 <div className="flex w-full items-center gap-2 sm:w-auto sm:max-w-xs sm:flex-1">
@@ -3008,18 +2981,13 @@ export function AdminPage() {
                 revProductFilter === "all" || r.product === revProductFilter;
               const matchRating =
                 revRatingFilter === "all" || r.rating === Number(revRatingFilter);
-              const matchPeriod =
-                revPeriod === "All Time" ||
-                revPeriod === "This Month" ||
-                revPeriod === "Last 7 Days" ||
-                (revPeriod === "Top Rated" && r.rating === 5);
               const q = revSearch.trim().toLowerCase();
               const matchQ =
                 !q ||
                 r.name.toLowerCase().includes(q) ||
                 r.product.toLowerCase().includes(q) ||
                 r.quote.toLowerCase().includes(q);
-              return matchProd && matchRating && matchPeriod && matchQ;
+              return matchProd && matchRating && matchQ;
             });
 
             const exportReviewsCSV = () => {
@@ -3183,7 +3151,7 @@ export function AdminPage() {
                       </button>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
                     <div className="flex items-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-3 py-1.5">
                       <Search className="h-3.5 w-3.5 text-[#8f5b12]" />
                       <input
@@ -3193,19 +3161,6 @@ export function AdminPage() {
                         placeholder="Search reviewer or product..."
                         className="w-full bg-transparent text-xs focus:outline-none"
                       />
-                    </div>
-                    <div className="flex items-center gap-1.5 rounded-xl border border-[#d6b67c] bg-[#fbf4e4]/60 px-2.5 py-1.5">
-                      <Calendar className="h-3.5 w-3.5 shrink-0 text-[#8f5b12]" />
-                      <select
-                        value={revPeriod}
-                        onChange={(e) => setRevPeriod(e.target.value)}
-                        className="w-full bg-transparent text-xs font-bold text-[#241305] focus:outline-none"
-                      >
-                        <option value="All Time">All Time</option>
-                        <option value="This Month">This Month</option>
-                        <option value="Last 7 Days">Last 7 Days</option>
-                        <option value="Top Rated">Top Rated (5★)</option>
-                      </select>
                     </div>
                     <select
                       value={revProductFilter}
@@ -3574,19 +3529,6 @@ export function AdminPage() {
                       value={siteSettings.supportEmail}
                       onChange={(e) =>
                         updateSiteSettings({ supportEmail: e.target.value })
-                      }
-                      className="mt-1 w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs font-bold text-[#5c3a12]">
-                      Phone Display
-                    </label>
-                    <input
-                      type="text"
-                      value={siteSettings.phoneDisplay}
-                      onChange={(e) =>
-                        updateSiteSettings({ phoneDisplay: e.target.value })
                       }
                       className="mt-1 w-full rounded-xl border border-[#dfd2bc] px-3.5 py-2 text-sm"
                     />
